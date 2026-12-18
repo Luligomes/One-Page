@@ -121,6 +121,51 @@ window.salvarVersaoContratoSupabase = async function(versao) {
     return normalizarVersaoSupabase(data);
 };
 
+window.salvarEdicaoGraficoSupabase = async function(linhas) {
+    if (!window.supabaseClientObj) {
+        throw new Error('Supabase não está configurado nesta publicação.');
+    }
+
+    const registros = (linhas || []).filter(linha =>
+        linha?.localidadeId && linha?.clienteId && linha?.indicadorId && (linha.competencia || linha.mes)
+    );
+    if (registros.length === 0) return [];
+
+    const payload = registros.map(linha => ({
+        ...(linha.fatoId ? { id: linha.fatoId } : {}),
+        localidade_id: linha.localidadeId,
+        cliente_id: linha.clienteId,
+        indicador_id: linha.indicadorId,
+        competencia: linha.competencia || linha.mes,
+        dados_base: linha.dadosBase === null || linha.dadosBase === undefined ? null : String(linha.dadosBase),
+        meta: linha.meta === null || linha.meta === undefined ? null : String(linha.meta),
+        formula_calculo: linha.formula || null,
+        updated_at: new Date().toISOString()
+    }));
+
+    const { data, error } = await window.supabaseClientObj
+        .from('indicadores_competencia')
+        .upsert(payload, { onConflict: 'localidade_id,cliente_id,indicador_id,competencia' })
+        .select('id,localidade_id,cliente_id,indicador_id,competencia');
+
+    if (error) {
+        if (typeof window.formatarErroSupabase === 'function') {
+            throw window.formatarErroSupabase(error, 'o salvamento dos valores do gráfico');
+        }
+        throw new Error(`Não foi possível salvar os valores do gráfico: ${error.message}`);
+    }
+
+    const idsPorChave = new Map((data || []).map(item => [
+        `${item.localidade_id}|${item.cliente_id}|${item.indicador_id}|${item.competencia}`,
+        item.id
+    ]));
+    registros.forEach(linha => {
+        const chave = `${linha.localidadeId}|${linha.clienteId}|${linha.indicadorId}|${linha.competencia || linha.mes}`;
+        if (idsPorChave.has(chave)) linha.fatoId = idsPorChave.get(chave);
+    });
+    return data || [];
+};
+
 async function validateAndPreviewExcel(matrix) {
     if (!matrix || matrix.length < 2) {
         alert("O arquivo não possui dados suficientes.");
@@ -647,6 +692,11 @@ function processarDadosSupabase(indicadoresFato, comentarios, competenciaSelecio
         const localidade = fato.localidades?.nome_localidade || "Padrão";
 
         excelDataMock.push({
+            fatoId: fato.id,
+            localidadeId: fato.localidade_id,
+            clienteId: fato.cliente_id,
+            indicadorId: fato.indicador_id,
+            competencia: fato.competencia,
             contrato: clienteNome,
             localidade,
             isPercentage: isPct,

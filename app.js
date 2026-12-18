@@ -658,10 +658,15 @@ function configurarEventosGerais() {
 
     if (typeof filterContrato !== 'undefined' && filterContrato) {
         filterContrato.addEventListener("change", async (e) => {
-            AppState.contrato = e.target.value;
+            const contratoSelecionado = e.target.value;
+            const requisicaoContrato = ++requisicaoCarregamentoContratoAtual;
+            AppState.contrato = contratoSelecionado;
             sincronizarDadosContratoAtivo();
             if (AppState.contrato !== "todos" && typeof window.carregarDoSupabaseERenderizar === 'function' && window.supabaseClientObj) {
                 await window.carregarDoSupabaseERenderizar();
+                if (requisicaoContrato === requisicaoCarregamentoContratoAtual && filterContrato.value === contratoSelecionado) {
+                    await carregarUltimaVersaoContratoAutomaticamente(contratoSelecionado, requisicaoContrato);
+                }
             } else {
                 if (typeof atualizarFiltrosLocalidade === 'function') atualizarFiltrosLocalidade();
                 if (typeof atualizarDashboardECartas === 'function') atualizarDashboardECartas();
@@ -867,15 +872,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
 // O Supabase é a fonte oficial do histórico; o AppState mantém somente um cache.
 let requisicaoVersoesAtual = 0;
+let requisicaoCarregamentoContratoAtual = 0;
 
 async function atualizarDropdownVersoes() {
-    if (!selectVersionsContract) return;
+    if (!selectVersionsContract) return [];
 
     const numeroRequisicao = ++requisicaoVersoesAtual;
     const valAnterior = selectVersionsContract.value;
     selectVersionsContract.innerHTML = '<option value="">Últimas versões por contrato</option>';
     const contratoAtivo = filterContrato.value;
-    if (!contratoAtivo) return;
+    if (!contratoAtivo) return [];
 
     let versoesFiltradas = [];
     try {
@@ -897,7 +903,7 @@ async function atualizarDropdownVersoes() {
         optionErro.textContent = "Não foi possível carregar as versões";
         optionErro.disabled = true;
         selectVersionsContract.appendChild(optionErro);
-        return;
+        return [];
     }
 
     versoesFiltradas.forEach(v => {
@@ -910,6 +916,32 @@ async function atualizarDropdownVersoes() {
     if (versoesFiltradas.some(v => v.id === valAnterior)) {
         selectVersionsContract.value = valAnterior;
     }
+
+    return versoesFiltradas;
+}
+
+async function carregarUltimaVersaoContratoAutomaticamente(contrato, requisicaoContrato) {
+    if (!contrato || contrato === "todos" || typeof window.listarVersoesContratoSupabase !== "function") return false;
+
+    const versoes = await atualizarDropdownVersoes();
+    if (requisicaoContrato !== requisicaoCarregamentoContratoAtual || filterContrato.value !== contrato || AppState.contrato !== contrato) {
+        return false;
+    }
+
+    const ultimaVersao = Array.isArray(versoes) ? versoes[0] : null;
+    if (!ultimaVersao) return false;
+
+    const restaurouSlas = restaurarInformacoesComplementaresDaVersao(ultimaVersao.dados);
+    salvarDados();
+    if (selectVersionsContract) selectVersionsContract.value = ultimaVersao.id;
+    if (typeof atualizarFiltrosLocalidade === "function") atualizarFiltrosLocalidade();
+    if (typeof atualizarDashboardECartas === "function") {
+        atualizarDashboardECartas({ preservarSlas: restaurouSlas });
+    }
+    if (typeof mostrarNotificacao === "function") {
+        mostrarNotificacao(`Última versão "${ultimaVersao.nome}" carregada automaticamente.`, "success");
+    }
+    return true;
 }
 
 function copiarParaVersao(valor) {
@@ -935,6 +967,27 @@ function obterChaveRegistroEstavel(registro) {
     ].map(normalizarChaveVersao).join("\u0000");
 }
 
+function obterTextoSemMarcacao(valor) {
+    return String(valor || "")
+        .replace(/<[^>]*>/g, " ")
+        .replace(/&nbsp;|&#160;/gi, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+}
+
+function eTextoAutomaticoCapa(valor) {
+    const texto = obterTextoSemMarcacao(valor);
+    return !texto || /^Fechamento de Indicadores\s*\|\s*(?:Jan|Fev|Mar|Abr|Mai|Jun|Jul|Ago|Set|Out|Nov|Dez)\/\d{4}$/i.test(texto);
+}
+
+function eSubtituloAutomaticoContrato(valor, contrato) {
+    const texto = obterTextoSemMarcacao(valor);
+    const prefixo = `${String(contrato || "").trim()} | `;
+    if (!texto) return true;
+    if (!texto.toLocaleLowerCase("pt-BR").startsWith(prefixo.toLocaleLowerCase("pt-BR"))) return false;
+    return /(?:Jan|Fev|Mar|Abr|Mai|Jun|Jul|Ago|Set|Out|Nov|Dez)\/\d{4}$/i.test(texto.slice(prefixo.length).trim());
+}
+
 function atualizarPeriodoPelaCompetencia(competencia) {
     const match = String(competencia || "").match(/^(\d{2})\/(\d{4})$/);
     if (!match) return;
@@ -949,14 +1002,67 @@ function atualizarPeriodoPelaCompetencia(competencia) {
     AppState.periodo = periodoNovo;
     AppState.anoAtual = match[2];
 
+    // A capa acompanha a competência enquanto mantiver o texto automático.
+    // Conteúdo editorial personalizado pelo usuário nunca é sobrescrito.
+    if (eTextoAutomaticoCapa(AppState.capaPeriodoTexto)) {
+        AppState.capaPeriodoTexto = `Fechamento de Indicadores | ${periodoNovo}`;
+    }
+
     // Apenas subtítulos automáticos acompanham a competência importada.
     // Um subtítulo que o usuário tenha personalizado continua intacto.
     const dadosContrato = AppState.dadosContratos?.[contrato];
     const cabecalho = dadosContrato?.cabecalho;
-    if (cabecalho && (!cabecalho.subtitulo || cabecalho.subtitulo === `${contrato} | ${periodoAnterior}`)) {
+    if (cabecalho && eSubtituloAutomaticoContrato(cabecalho.subtitulo, contrato)) {
         cabecalho.subtitulo = `${contrato} | ${periodoNovo}`;
         AppState.slide2HeaderSubtitle = cabecalho.subtitulo;
+    } else if (eSubtituloAutomaticoContrato(AppState.slide2HeaderSubtitle, contrato)) {
+        AppState.slide2HeaderSubtitle = `${contrato} | ${periodoNovo}`;
     }
+}
+
+function obterCompetenciaMaisRecente(registros) {
+    return (registros || []).reduce((maisRecente, registro) => {
+        const competencia = String(registro?.competencia || registro?.mes || "");
+        const match = competencia.match(/^(\d{2})\/(\d{4})$/);
+        if (!match || registro?.dadosBase === null || registro?.dadosBase === undefined || registro?.dadosBase === "") {
+            return maisRecente;
+        }
+        const ordem = Number(match[2]) * 100 + Number(match[1]);
+        return !maisRecente || ordem > maisRecente.ordem ? { competencia, ordem } : maisRecente;
+    }, null)?.competencia || null;
+}
+
+function promoverPeriodoAtivoPelasLinhas(registros, indicador) {
+    let competenciaMaisRecente = obterCompetenciaMaisRecente(registros);
+
+    // O fallback local não possui linhas com competência. Nesse caso, o último
+    // resultado preenchido no próprio gráfico define a competência candidata.
+    const ultimoMesPreenchido = Array.isArray(indicador?.dados)
+        ? indicador.dados.reduce((ultimo, valor, indice) =>
+            valor !== null && valor !== undefined && valor !== "" ? indice : ultimo, -1)
+        : -1;
+    if (ultimoMesPreenchido >= 0) {
+        const anoDasLinhas = String(competenciaMaisRecente || "").match(/\/(\d{4})$/)?.[1];
+        const competenciaDoGrafico = `${String(ultimoMesPreenchido + 1).padStart(2, "0")}/${anoDasLinhas || AppState.anoAtual || new Date().getFullYear()}`;
+        const ordemLinhas = competenciaMaisRecente
+            ? Number(competenciaMaisRecente.slice(3)) * 100 + Number(competenciaMaisRecente.slice(0, 2))
+            : -1;
+        const ordemGrafico = Number(competenciaDoGrafico.slice(3)) * 100 + Number(competenciaDoGrafico.slice(0, 2));
+        if (ordemGrafico > ordemLinhas) competenciaMaisRecente = competenciaDoGrafico;
+    }
+    if (!competenciaMaisRecente) return false;
+
+    const periodoAtualMatch = String(AppState.periodo || "").match(/^(Jan|Fev|Mar|Abr|Mai|Jun|Jul|Ago|Set|Out|Nov|Dez)\/(\d{4})$/i);
+    const meses = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+    const competenciaMatch = competenciaMaisRecente.match(/^(\d{2})\/(\d{4})$/);
+    const ordemNova = Number(competenciaMatch[2]) * 100 + Number(competenciaMatch[1]);
+    const ordemAtual = periodoAtualMatch
+        ? Number(periodoAtualMatch[2]) * 100 + meses.indexOf(periodoAtualMatch[1].toLocaleLowerCase("pt-BR")) + 1
+        : -1;
+
+    if (ordemNova <= ordemAtual) return false;
+    atualizarPeriodoPelaCompetencia(competenciaMaisRecente);
+    return true;
 }
 
 // Comentários e ajustes visuais pertencem ao registro lógico, e não à posição
@@ -1038,7 +1144,16 @@ function restaurarInformacoesComplementaresDaVersao(dadosVersao) {
         "slide2HeaderContrato", "slide2HeaderTitle", "slide2HeaderSubtitle"
     ];
     camposGlobais.forEach(campo => {
-        if (complemento[campo] !== undefined) atual[campo] = copiarParaVersao(complemento[campo]);
+        if (complemento[campo] === undefined) return;
+        if (campo === "capaPeriodoTexto" && eTextoAutomaticoCapa(complemento[campo])) {
+            atual[campo] = `Fechamento de Indicadores | ${atual.periodo}`;
+            return;
+        }
+        if (campo === "slide2HeaderSubtitle" && eSubtituloAutomaticoContrato(complemento[campo], contrato)) {
+            atual[campo] = `${contrato} | ${atual.periodo}`;
+            return;
+        }
+        atual[campo] = copiarParaVersao(complemento[campo]);
     });
 
     // Snapshots anteriores a cabeçalhos por contrato ainda guardam esses
@@ -1051,16 +1166,24 @@ function restaurarInformacoesComplementaresDaVersao(dadosVersao) {
             ...(atual.dadosContratos[contrato].cabecalho || {}),
             ...(complemento.slide2HeaderContrato !== undefined ? { contrato: copiarParaVersao(complemento.slide2HeaderContrato) } : {}),
             ...(complemento.slide2HeaderTitle !== undefined ? { titulo: copiarParaVersao(complemento.slide2HeaderTitle) } : {}),
-            ...(complemento.slide2HeaderSubtitle !== undefined ? { subtitulo: copiarParaVersao(complemento.slide2HeaderSubtitle) } : {})
+            ...(complemento.slide2HeaderSubtitle !== undefined ? {
+                subtitulo: eSubtituloAutomaticoContrato(complemento.slide2HeaderSubtitle, contrato)
+                    ? `${contrato} | ${atual.periodo}`
+                    : copiarParaVersao(complemento.slide2HeaderSubtitle)
+            } : {})
         };
     }
 
-    const dadosContratoVersao = complemento.dadosContrato || complemento.dadosContratos?.[contrato];
+    const dadosContratoVersaoOriginal = complemento.dadosContrato || complemento.dadosContratos?.[contrato];
+    const dadosContratoVersao = dadosContratoVersaoOriginal ? copiarParaVersao(dadosContratoVersaoOriginal) : null;
+    if (dadosContratoVersao?.cabecalho && eSubtituloAutomaticoContrato(dadosContratoVersao.cabecalho.subtitulo, contrato)) {
+        dadosContratoVersao.cabecalho.subtitulo = `${contrato} | ${atual.periodo}`;
+    }
     if (dadosContratoVersao) {
         atual.dadosContratos = atual.dadosContratos || {};
         atual.dadosContratos[contrato] = {
             ...(atual.dadosContratos[contrato] || {}),
-            ...copiarParaVersao(dadosContratoVersao)
+            ...dadosContratoVersao
         };
     }
 
@@ -1470,7 +1593,7 @@ function sincronizarMetadadosIndicador(ind) {
             AppState.indicadores[idx].icon = ind.icon;
         }
         salvarDados();
-        return;
+        return [];
     }
     
     let found = false;
@@ -1551,9 +1674,14 @@ function sincronizarValoresGrafico(ind) {
                 row.meta = metaStr;
             });
         } else if ((val !== null || metaVal !== 0) && templateRow) {
+            const ano = String(templateRow.competencia || templateRow.mes || "").split("/")[1] || String(AppState.anoAtual || new Date().getFullYear());
+            const competencia = `${String(mIdx + 1).padStart(2, "0")}/${ano}`;
             const newRow = {
                 ...templateRow,
+                fatoId: null,
                 indicador: ind.indicador,
+                competencia,
+                mes: competencia,
                 mesIdx: mIdx,
                 dadosBase: val,
                 meta: metaStr
@@ -1564,6 +1692,7 @@ function sincronizarValoresGrafico(ind) {
     }
     
     salvarDados();
+    return sourceRows;
 }
 
 // Filtra e retorna os indicadores da planilha por referência direta. Quando
@@ -2583,29 +2712,61 @@ function fecharModalGrafico() {
     currentModalChartId = null;
 }
 
-function salvarValoresModalGrafico() {
+async function salvarValoresModalGrafico() {
     const ind = currentModalIndicator;
     if (!ind || !chartDataModal?.classList.contains("active")) return;
 
-    const valAcumAnterior = document.getElementById("modal-val-acum2025")?.value ?? "";
-    ind.acumAnterior = valAcumAnterior !== "" ? parseFloat(valAcumAnterior) : null;
+    const textoAnterior = btnSaveModal?.textContent || "Salvar Alterações";
+    if (btnSaveModal) {
+        btnSaveModal.disabled = true;
+        btnSaveModal.textContent = "Salvando...";
+    }
 
-    const valAcumAtual = document.getElementById("modal-val-acum2026")?.value ?? "";
-    ind.acumAtual = valAcumAtual !== "" ? parseFloat(valAcumAtual) : 0;
+    try {
+        const valAcumAnterior = document.getElementById("modal-val-acum2025")?.value ?? "";
+        ind.acumAnterior = valAcumAnterior !== "" ? parseFloat(valAcumAnterior) : null;
 
-    modalDataTbody.querySelectorAll(".modal-month-val").forEach(input => {
-        const mIdx = parseInt(input.dataset.month, 10);
-        ind.dados[mIdx] = input.value !== "" ? parseFloat(input.value) : null;
-    });
+        const valAcumAtual = document.getElementById("modal-val-acum2026")?.value ?? "";
+        ind.acumAtual = valAcumAtual !== "" ? parseFloat(valAcumAtual) : 0;
 
-    modalDataTbody.querySelectorAll(".modal-month-meta").forEach(input => {
-        const mIdx = parseInt(input.dataset.month, 10);
-        ind.metaDados[mIdx] = input.value !== "" ? parseFloat(input.value) : 0;
-    });
+        modalDataTbody.querySelectorAll(".modal-month-val").forEach(input => {
+            const mIdx = parseInt(input.dataset.month, 10);
+            ind.dados[mIdx] = input.value !== "" ? parseFloat(input.value) : null;
+        });
 
-    sincronizarValoresGrafico(ind);
-    fecharModalGrafico();
-    atualizarDashboardECartas();
+        modalDataTbody.querySelectorAll(".modal-month-meta").forEach(input => {
+            const mIdx = parseInt(input.dataset.month, 10);
+            ind.metaDados[mIdx] = input.value !== "" ? parseFloat(input.value) : 0;
+        });
+
+        const linhasAlteradas = sincronizarValoresGrafico(ind);
+        if (!window.supabaseClientObj || typeof window.salvarEdicaoGraficoSupabase !== "function") {
+            throw new Error("O Supabase não está disponível para salvar esta edição.");
+        }
+        await window.salvarEdicaoGraficoSupabase(linhasAlteradas);
+
+        // Editar o gráfico substitui a importação mensal: se a edição incluiu
+        // uma competência posterior, ela passa a ser o mês ativo do painel.
+        promoverPeriodoAtivoPelasLinhas(linhasAlteradas, ind);
+
+        fecharModalGrafico();
+        atualizarDashboardECartas();
+        if (typeof mostrarNotificacao === "function") {
+            mostrarNotificacao("Resultados e metas do gráfico salvos no Supabase.", "success");
+        }
+    } catch (error) {
+        console.error("Erro ao salvar valores do gráfico:", error);
+        if (typeof mostrarNotificacao === "function") {
+            mostrarNotificacao(error.message || "Não foi possível salvar os valores do gráfico.", "error");
+        } else {
+            alert(error.message || "Não foi possível salvar os valores do gráfico.");
+        }
+    } finally {
+        if (btnSaveModal) {
+            btnSaveModal.disabled = false;
+            btnSaveModal.textContent = textoAnterior;
+        }
+    }
 }
 
 // Abre o modal de edição de valores do gráfico para um indicador filtrado do Excel
