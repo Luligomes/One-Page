@@ -1796,6 +1796,12 @@ body {
     overflow-y: auto;
 }
 
+.modal-data-note {
+    margin: 0 0 12px;
+    font-size: 13px;
+    color: #475569;
+}
+
 .modal-data-table {
     width: 100%;
     border-collapse: collapse;

@@ -1650,6 +1650,37 @@ function sincronizarMetadadosIndicador(ind) {
     }
 }
 
+function lerMetaNumerica(meta) {
+    const numero = parseFloat(String(meta ?? "").replace("%", "").replace(",", ".").trim());
+    return Number.isNaN(numero) ? null : numero;
+}
+
+// A meta é fixa para o contrato e o indicador. Quando um mês (ou localidade)
+// está sem meta ou com zero, vale a que já foi cadastrada: primeiro a da mesma
+// localidade, no mês anterior mais próximo. Zero só é meta de verdade quando
+// nenhum outro registro do indicador tem valor.
+function criarLeitorDeMetaFixa(registros) {
+    const cadastradas = new Map();
+    const chave = row => `${String(row.contrato || "").trim()}\u0000${row.indicador}`;
+    registros.forEach(row => {
+        const meta = lerMetaNumerica(row.meta);
+        if (!meta) return;
+        if (!cadastradas.has(chave(row))) cadastradas.set(chave(row), []);
+        cadastradas.get(chave(row)).push({ meta, mesIdx: row.mesIdx, localidade: row.localidade });
+    });
+
+    return row => {
+        const propria = lerMetaNumerica(row.meta);
+        if (propria || ehIndicadorAcidente(row.indicador)) return propria;
+
+        const distancia = opcao => (opcao.localidade === row.localidade ? 0 : 100) +
+            (opcao.mesIdx <= row.mesIdx ? row.mesIdx - opcao.mesIdx : 12 + opcao.mesIdx - row.mesIdx);
+        const melhor = (cadastradas.get(chave(row)) || []).reduce((atual, opcao) =>
+            !atual || distancia(opcao) < distancia(atual) ? opcao : atual, null);
+        return melhor ? melhor.meta : propria;
+    };
+}
+
 // Sincroniza valores numéricos mensais e acumulados de volta na base
 function sincronizarValoresGrafico(ind) {
     if (!AppState.excelData) return [];
@@ -1691,7 +1722,9 @@ function sincronizarValoresGrafico(ind) {
                 row.dadosBase = val;
                 row.meta = metaStr;
             });
-        } else if ((val !== null || metaVal !== 0) && templateRow) {
+        } else if (val !== null && templateRow) {
+            // Mês sem resultado não vira registro: ele seria lido como o último
+            // mês do contrato. A meta dele já aparece preenchida na leitura.
             const ano = String(templateRow.competencia || templateRow.mes || "").split("/")[1] || String(AppState.anoAtual || new Date().getFullYear());
             const competencia = `${String(mIdx + 1).padStart(2, "0")}/${ano}`;
             const newRow = {
@@ -1733,6 +1766,7 @@ function obterDadosFiltrados() {
         // A identidade do gráfico é contrato + indicador. Localidades continuam
         // consolidadas quando o filtro de localidade estiver em "todos".
         const grouped = {};
+        const lerMetaFixa = criarLeitorDeMetaFixa(AppState.excelData);
         
         filteredRaw.forEach(row => {
             const indName = row.indicador;
@@ -1788,8 +1822,8 @@ function obterDadosFiltrados() {
                 grouped[groupKey].monthlyRawValues[row.mesIdx].push(valBase);
             }
             
-            let metaNum = parseFloat(String(row.meta).replace("%", "").replace(",", ".").trim());
-            if (!isNaN(metaNum)) {
+            let metaNum = lerMetaFixa(row);
+            if (metaNum !== null) {
                 if (isPct && metaNum >= 0 && metaNum <= 1.5) {
                     metaNum = metaNum * 100;
                 }
@@ -1817,6 +1851,16 @@ function obterDadosFiltrados() {
                 const metas = ind.monthlyRawMetas[m];
                 if (metas.length > 0) {
                     ind.metaDados[m] = parseFloat((metas.reduce((a, b) => a + b, 0) / metas.length).toFixed(2));
+                }
+            }
+            
+            // Meses ainda sem registro, como os futuros, repetem a meta fixa
+            const mesesComMeta = ind.monthlyRawMetas.map((metas, m) => metas.length > 0 ? m : -1).filter(m => m >= 0);
+            if (mesesComMeta.length > 0) {
+                for (let m = 0; m < 12; m++) {
+                    if (ind.monthlyRawMetas[m].length > 0) continue;
+                    const anteriores = mesesComMeta.filter(mes => mes < m);
+                    ind.metaDados[m] = ind.metaDados[anteriores.length > 0 ? anteriores[anteriores.length - 1] : mesesComMeta[0]];
                 }
             }
             
@@ -2795,6 +2839,12 @@ function abrirModalDadosIndicadorFiltrado(ind, id) {
         `;
         modalDataTbody.appendChild(tr);
     });
+    
+    // A meta é uma só para o ano: alterar um mês altera todos.
+    const camposMeta = modalDataTbody.querySelectorAll(".modal-month-meta");
+    camposMeta.forEach(campo => campo.addEventListener("input", () => {
+        camposMeta.forEach(outro => { if (outro !== campo) outro.value = campo.value; });
+    }));
     
     // ACUM atual
     tr = document.createElement("tr");
