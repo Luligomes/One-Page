@@ -15,7 +15,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     
     <!-- CSS Customizado -->
-    <link rel="stylesheet" href="styles.css?v=20261223-sem-demonstracao-1">
+    <link rel="stylesheet" href="styles.css?v=20261223-topo-1">
     <link rel="stylesheet" href="management.css?v=20261125-todas-localidades-2">
     <link rel="stylesheet" href="extraction.css?v=20261125-csv-1">
     
@@ -29,163 +29,176 @@
 </head>
 <body>
     <div class="app-container">
-        <!-- Barra de Controle Superior -->
-        <!-- Barra Superior com Logo e Toggle -->
+        <!-- Barra superior: marca, telas auxiliares e modo de edição -->
         <header class="top-nav-bar">
             <div class="header-left">
                 <img src="mro_logo.png" alt="MRO Logo" class="header-logo">
                 <div class="divider"></div>
                 <h1 class="header-title">Boletim Clientes <span class="badge-version">v2.0</span></h1>
+                <p class="panel-counts">Indicadores <strong id="cnt-indicadores">0</strong> <span>Em número <strong id="cnt-indicadores-num">0</strong></span></p>
             </div>
             <div class="header-right">
-                <button id="btn-open-data-table" class="btn btn-secondary">
-                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h18v18H3z"></path><path d="M3 9h18M3 15h18M9 3v18"></path></svg>
+                <button type="button" id="btn-open-data-table" class="btn btn-quiet">
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3h18v18H3z"></path><path d="M3 9h18M3 15h18M9 3v18"></path></svg>
                     <span>Tabela de dados</span>
                 </button>
-                <button id="btn-toggle-dashboard" class="btn btn-secondary active">
-                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
-                    <span>Painel de Controle</span>
+                <button type="button" id="btn-manage-data" class="btn btn-quiet">
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h6l2 2h10v11H3z"></path><path d="M3 7V4h6l2 2"></path></svg>
+                    <span>Gerenciar contratos e indicadores</span>
                 </button>
-                <button id="btn-toggle-edit" class="btn btn-secondary active">
-                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                    <span>Modo Edição</span>
+                <button type="button" id="btn-toggle-dashboard" class="btn btn-quiet" aria-expanded="true" aria-controls="dashboard-panel">
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"></path></svg>
+                    <span>Ocultar filtros</span>
+                </button>
+                <button type="button" id="btn-toggle-edit" class="btn btn-quiet" aria-pressed="false">
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                    <span>Modo edição</span>
                 </button>
             </div>
         </header>
 
-        <!-- Painel de Controle e Filtros (Nova Dashboard) -->
-        <section class="dashboard-panel" id="dashboard-panel">
-            <!-- Linha 1 de Inputs -->
-            <div class="dashboard-row">
-                <div class="input-col">
-                    <label for="cfg-ano-anterior">Ano anterior</label>
-                    <input type="number" id="cfg-ano-anterior" name="ano-anterior" value="2025">
-                </div>
-                <div class="input-col">
-                    <label for="cfg-ano-atual">Ano atual</label>
-                    <input type="number" id="cfg-ano-atual" name="ano-atual" value="2026">
-                </div>
-                <div class="input-col">
-                    <label for="cfg-meta-padrao-pct">Meta padrão percentual (25%)</label>
-                    <input type="text" id="cfg-meta-padrao-pct" name="meta-padrao-percentual" inputmode="decimal" placeholder="Ex: 97,0">
-                </div>
-                <div class="input-col">
-                    <label for="cfg-meta-padrao-num">Meta padrão numérica</label>
-                    <input type="text" id="cfg-meta-padrao-num" name="meta-padrao-numerica" inputmode="decimal" placeholder="Ex: 0">
-                </div>
-                <div class="input-col">
-                    <label for="cfg-formato-pct">Formato dos percentuais</label>
-                    <select id="cfg-formato-pct" name="formato-percentuais">
-                        <option value="auto">Automático</option>
-                        <option value="pct">Percentual</option>
-                        <option value="dec">Decimal</option>
-                    </select>
-                </div>
-            </div>
-            
-            <!-- Linha 2 de Inputs -->
-            <div class="dashboard-row">
-                <div class="input-col">
-                    <label for="cfg-acum-ant-pct">ACUM ant. padrão percentual (25%)</label>
-                    <input type="text" id="cfg-acum-ant-pct" name="acumulado-anterior-percentual" inputmode="decimal" placeholder="Ex: 98,0">
-                </div>
-                <div class="input-col">
-                    <label for="cfg-acum-ant-num">ACUM ant. padrão numérico</label>
-                    <input type="text" id="cfg-acum-ant-num" name="acumulado-anterior-numerico" inputmode="decimal" placeholder="Ex: 0">
-                </div>
-                <div class="input-col">
-                    <label for="cfg-ordenacao">Ordenação dos gráficos</label>
-                    <select id="cfg-ordenacao" name="ordenacao-graficos">
-                        <option value="contrato_indicador">Contrato > Indicador</option>
-                        <option value="indicador_contrato">Indicador > Contrato</option>
-                    </select>
-                </div>
-                <div class="input-col">
-                    <label for="cfg-tabela-resumo">Tabela-resumo</label>
-                    <select id="cfg-tabela-resumo" name="tabela-resumo">
-                        <option value="mostrar">Mostrar</option>
-                        <option value="ocultar">Ocultar</option>
-                    </select>
-                </div>
-                <div class="input-col">
-                    <label for="cfg-mes-acum">Mês atual para cálculo do ACUM</label>
-                    <select id="cfg-mes-acum" name="mes-acumulado">
-                        <option value="auto">Automático</option>
-                        <option value="0">JAN</option>
-                        <option value="1">FEV</option>
-                        <option value="2">MAR</option>
-                        <option value="3">ABR</option>
-                        <option value="4">MAI</option>
-                        <option value="5">JUN</option>
-                        <option value="6">JUL</option>
-                        <option value="7">AGO</option>
-                        <option value="8">SET</option>
-                        <option value="9">OUT</option>
-                        <option value="10">NOV</option>
-                        <option value="11">DEZ</option>
-                    </select>
-                </div>
-            </div>
-            
-            <!-- Linha 3 de Inputs (Filtros de Contrato e Localidade) -->
-            <div class="dashboard-row">
-                <div class="input-col col-half">
-                    <label for="filter-contrato">Filtro de contrato</label>
-                    <select id="filter-contrato" name="contrato">
+        <!-- Filtros e ações do boletim -->
+        <section class="dashboard-panel" id="dashboard-panel" aria-label="Filtros e ações do boletim">
+            <div class="panel-bar">
+                <div class="panel-filters">
+                    <label class="visually-hidden" for="filter-contrato">Contrato</label>
+                    <select id="filter-contrato" class="contrato-select" name="contrato">
                         <option value="todos">Todos os contratos</option>
                     </select>
-                </div>
-                <div class="input-col col-half">
-                    <span class="control-label" id="filter-localidade-label">Filtro de localidade</span>
+
+                    <span class="visually-hidden" id="filter-localidade-label">Localidade</span>
                     <div class="localidade-multiselect">
-                        <button type="button" id="filter-localidade-toggle" class="localidade-multiselect-toggle" aria-labelledby="filter-localidade-label filter-localidade-resumo" aria-expanded="false">
+                        <button type="button" id="filter-localidade-toggle" class="field localidade-multiselect-toggle" aria-labelledby="filter-localidade-label filter-localidade-resumo" aria-expanded="false">
                             <span id="filter-localidade-resumo">Todas as localidades</span>
-                            <span class="localidade-chevron" aria-hidden="true"></span>
                         </button>
                         <div id="filter-localidade-menu" class="localidade-multiselect-menu" hidden>
                             <div id="filter-localidade" class="localidade-options" role="group" aria-labelledby="filter-localidade-label"></div>
                         </div>
                     </div>
+
+                    <label class="visually-hidden" for="select-versions-contract">Versão salva</label>
+                    <select id="select-versions-contract" class="field versoes-select">
+                        <option value="">Últimas versões por contrato</option>
+                    </select>
+                </div>
+
+                <div class="panel-actions">
+                    <div class="menu" data-menu>
+                        <button type="button" class="btn btn-quiet menu-toggle" aria-expanded="false" aria-controls="menu-dados">Dados</button>
+                        <div class="menu-panel" id="menu-dados" hidden>
+                            <div class="menu-field">
+                                <label for="excel-file-input">Base do ano atual (ex.: 2026)</label>
+                                <input type="file" id="excel-file-input" name="base-ano-atual" accept=".xlsx, .xls">
+                                <div id="status-base-atual" class="base-status" role="status" aria-live="polite"></div>
+                            </div>
+                            <div class="menu-field">
+                                <label for="excel-file-input-anterior">Base do ano anterior (ex.: 2025)</label>
+                                <input type="file" id="excel-file-input-anterior" name="base-ano-anterior" accept=".xlsx, .xls">
+                                <div id="status-base-anterior" class="base-status" role="status" aria-live="polite"></div>
+                            </div>
+                            <button type="button" id="btn-reload-current" class="menu-item" data-menu-close>Recarregar dados salvos</button>
+                        </div>
+                    </div>
+
+                    <div class="menu" data-menu>
+                        <button type="button" class="btn btn-quiet menu-toggle" aria-expanded="false" aria-controls="menu-ajustes">Ajustes</button>
+                        <div class="menu-panel menu-panel-wide" id="menu-ajustes" hidden>
+                            <fieldset>
+                                <legend>Período</legend>
+                                <div class="menu-field">
+                                    <label for="cfg-ano-anterior">Ano anterior</label>
+                                    <input type="number" id="cfg-ano-anterior" class="field" name="ano-anterior" value="2025">
+                                </div>
+                                <div class="menu-field">
+                                    <label for="cfg-ano-atual">Ano atual</label>
+                                    <input type="number" id="cfg-ano-atual" class="field" name="ano-atual" value="2026">
+                                </div>
+                                <div class="menu-field">
+                                    <label for="cfg-mes-acum">Mês do acumulado</label>
+                                    <select id="cfg-mes-acum" class="field" name="mes-acumulado">
+                                        <option value="auto">Automático</option>
+                                        <option value="0">JAN</option>
+                                        <option value="1">FEV</option>
+                                        <option value="2">MAR</option>
+                                        <option value="3">ABR</option>
+                                        <option value="4">MAI</option>
+                                        <option value="5">JUN</option>
+                                        <option value="6">JUL</option>
+                                        <option value="7">AGO</option>
+                                        <option value="8">SET</option>
+                                        <option value="9">OUT</option>
+                                        <option value="10">NOV</option>
+                                        <option value="11">DEZ</option>
+                                    </select>
+                                </div>
+                            </fieldset>
+                            <fieldset class="fieldset-pair">
+                                <legend>Meta padrão</legend>
+                                <div class="menu-field">
+                                    <label for="cfg-meta-padrao-pct">Percentual</label>
+                                    <input type="text" id="cfg-meta-padrao-pct" class="field" name="meta-padrao-percentual" inputmode="decimal" placeholder="Ex.: 97,0">
+                                </div>
+                                <div class="menu-field">
+                                    <label for="cfg-meta-padrao-num">Numérica</label>
+                                    <input type="text" id="cfg-meta-padrao-num" class="field" name="meta-padrao-numerica" inputmode="decimal" placeholder="Ex.: 0">
+                                </div>
+                            </fieldset>
+                            <fieldset class="fieldset-pair">
+                                <legend>Acumulado anterior padrão</legend>
+                                <div class="menu-field">
+                                    <label for="cfg-acum-ant-pct">Percentual</label>
+                                    <input type="text" id="cfg-acum-ant-pct" class="field" name="acumulado-anterior-percentual" inputmode="decimal" placeholder="Ex.: 98,0">
+                                </div>
+                                <div class="menu-field">
+                                    <label for="cfg-acum-ant-num">Numérico</label>
+                                    <input type="text" id="cfg-acum-ant-num" class="field" name="acumulado-anterior-numerico" inputmode="decimal" placeholder="Ex.: 0">
+                                </div>
+                            </fieldset>
+                            <fieldset>
+                                <legend>Exibição</legend>
+                                <div class="menu-field">
+                                    <label for="cfg-formato-pct">Percentuais</label>
+                                    <select id="cfg-formato-pct" class="field" name="formato-percentuais">
+                                        <option value="auto">Automático</option>
+                                        <option value="pct">Percentual</option>
+                                        <option value="dec">Decimal</option>
+                                    </select>
+                                </div>
+                                <div class="menu-field">
+                                    <label for="cfg-ordenacao">Ordem dos gráficos</label>
+                                    <select id="cfg-ordenacao" class="field" name="ordenacao-graficos">
+                                        <option value="contrato_indicador">Contrato &gt; Indicador</option>
+                                        <option value="indicador_contrato">Indicador &gt; Contrato</option>
+                                    </select>
+                                </div>
+                                <div class="menu-field">
+                                    <label for="cfg-tabela-resumo">Tabela-resumo</label>
+                                    <select id="cfg-tabela-resumo" class="field" name="tabela-resumo">
+                                        <option value="mostrar">Mostrar</option>
+                                        <option value="ocultar">Ocultar</option>
+                                    </select>
+                                </div>
+                            </fieldset>
+                            <p class="menu-hint">Os ajustes são aplicados ao clicar em "Atualizar gráficos".</p>
+                        </div>
+                    </div>
+
+                    <button type="button" id="btn-update-charts" class="btn btn-quiet">Atualizar gráficos</button>
+                    <button type="button" id="btn-save-current" class="btn btn-save">Salvar dados</button>
+
+                    <div class="menu" data-menu>
+                        <button type="button" class="btn btn-blue-action menu-toggle" aria-expanded="false" aria-controls="menu-baixar">Baixar</button>
+                        <div class="menu-panel menu-panel-list" id="menu-baixar" hidden>
+                            <button type="button" id="btn-export-pdf" class="menu-item" data-menu-close>PDF</button>
+                            <button type="button" id="btn-export-pptx-standard" class="menu-item" data-menu-close>PowerPoint</button>
+                            <button type="button" id="btn-export-pptx-editable" class="menu-item" data-menu-close>PowerPoint editável</button>
+                        </div>
+                    </div>
                 </div>
             </div>
-            
-                                    <!-- Linha 4: Upload de Arquivos Excel -->
-            <div class="dashboard-row file-upload-row" style="display: flex; gap: 16px;">
-                <div style="flex: 1;">
-                    <label for="excel-file-input" style="font-size: 11px; font-weight: 600; color: var(--primary-navy); display: block; margin-bottom: 4px;">Base Ano Atual (ex: 2026)</label>
-                    <input type="file" id="excel-file-input" name="base-ano-atual" accept=".xlsx, .xls">
-                    <div id="status-base-atual" role="status" aria-live="polite" style="font-size: 10px; color: #00b080; margin-top: 4px; font-weight: 600;"></div>
-                </div>
-                <div style="flex: 1;">
-                    <label for="excel-file-input-anterior" style="font-size: 11px; font-weight: 600; color: var(--primary-navy); display: block; margin-bottom: 4px;">Base Ano Anterior (ex: 2025)</label>
-                    <input type="file" id="excel-file-input-anterior" name="base-ano-anterior" accept=".xlsx, .xls">
-                    <div id="status-base-anterior" role="status" aria-live="polite" style="font-size: 10px; color: #00b080; margin-top: 4px; font-weight: 600;"></div>
-                </div>
-            </div>
-            
-            <!-- Linha 5: Botões de Ação -->
-            <div class="dashboard-row buttons-row">
-                <button id="btn-update-charts" class="btn btn-blue-action">Atualizar gráficos</button>
-                <button id="btn-export-pdf" class="btn btn-gray-action">Baixar PDF</button>
-                <button id="btn-export-pptx-standard" class="btn btn-green-action">Baixar PowerPoint</button>
-                <button id="btn-export-pptx-editable" class="btn btn-green-action">Baixar PowerPoint editável</button>
-                <button id="btn-save-current" class="btn btn-green-action-light">Salvar dados</button>
-                <button id="btn-reload-current" class="btn btn-gray-action">Recarregar dados salvos</button>
-                <button id="btn-manage-data" class="btn btn-blue-action">Gerenciar contratos e indicadores</button>
-            </div>
-            
-            <!-- Linha 6: Últimas versões por contrato -->
-            <div class="dashboard-row dropdown-row">
-                <select id="select-versions-contract">
-                    <option value="">Ultimas versoes por contrato</option>
-                </select>
-            </div>
-            
-            <!-- Alerta de Restauração -->
-            <div class="restore-feedback-msg" id="restore-feedback" style="display:none;">
-                3 contrato(s) restaurado(s) da ultima versao salva.
-            </div>
-            
+
+            <div class="restore-feedback-msg" id="restore-feedback" role="status" style="display:none;"></div>
+
             <!-- Caixa de Alertas e Avisos -->
             <div class="warnings-alert-box" id="warnings-box" style="display:none;">
                 <h5 class="warnings-title">Gráficos gerados com avisos (<span id="warnings-scope-text">todos os contratos</span>):</h5>
@@ -193,28 +206,8 @@
                     <!-- Avisos gerados por JS -->
                 </ul>
             </div>
-            
-            <!-- Cards de Contadores e Resumos -->
-            <div class="summary-counters-row">
-                <div class="counter-card">
-                    <span class="counter-num" id="cnt-contratos">0</span>
-                    <span class="counter-lbl">Contratos</span>
-                </div>
-                <div class="counter-card">
-                    <span class="counter-num" id="cnt-indicadores">0</span>
-                    <span class="counter-lbl">Indicadores</span>
-                </div>
-                <div class="counter-card">
-                    <span class="counter-num" id="cnt-graficos">0</span>
-                    <span class="counter-lbl">Gráficos gerados</span>
-                </div>
-                <div class="counter-card">
-                    <span class="counter-num" id="cnt-indicadores-num">0</span>
-                    <span class="counter-lbl">Indicadores em número</span>
-                </div>
-            </div>
         </section>
-        
+
         <div class="workspace-body sem-dados">
             <!-- Sidebar de Navegação dos Slides -->
             <aside class="slides-sidebar">
@@ -816,7 +809,7 @@
     </div>
 
     <!-- Floating Text Editor Toolbar -->
-    <div id="text-editor-toolbar" class="text-editor-toolbar" style="display: none; position: absolute; z-index: 10000; background: white; border: 1px solid #ccc; box-shadow: 0 4px 6px rgba(0,0,0,0.1); border-radius: 4px; padding: 4px; display: flex; gap: 4px;">
+    <div id="text-editor-toolbar" class="text-editor-toolbar" style="display: none; position: absolute; z-index: 10000; background: white; border: 1px solid #ccc; box-shadow: 0 4px 6px rgba(0,0,0,0.1); border-radius: 4px; padding: 4px; gap: 4px;">
         <button id="btn-font-increase" title="Aumentar Fonte" style="border: none; background: transparent; cursor: pointer; padding: 4px; font-weight: bold;">A+</button>
         <button id="btn-font-decrease" title="Diminuir Fonte" style="border: none; background: transparent; cursor: pointer; padding: 4px; font-weight: bold;">A-</button>
         <input type="color" id="color-picker-text" aria-label="Cor do texto" title="Cor do Texto" style="width: 24px; height: 24px; border: none; cursor: pointer; padding: 0;">
@@ -829,7 +822,7 @@
     <script src="supabaseClient.js?v=20261117-no-login-1"></script>
     <script src="supabaseIntegration.js?v=20261223-sem-demonstracao-1"></script>
     <script src="acumulado2025.js?v=20261123-multi-localidade-1"></script>
-    <script src="app.js?v=20261223-sem-demonstracao-1"></script>
+    <script src="app.js?v=20261223-topo-1"></script>
     <script src="management.js?v=20261125-todas-localidades-2"></script>
     <script src="extraction.js?v=20261125-csv-1"></script>
 

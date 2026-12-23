@@ -84,9 +84,7 @@ let cfgMetaPadraoNum;
 let cfgAcumAntPct;
 let cfgAcumAntNum;
 let cfgMesAcum;
-let cntContratos;
 let cntIndicadores;
-let cntGraficos;
 let cntIndicadoresNum;
 let warningsBox;
 let warningsListEl;
@@ -128,9 +126,7 @@ function mapearElementosDOM() {
     cfgAcumAntPct = document.getElementById("cfg-acum-ant-pct");
     cfgAcumAntNum = document.getElementById("cfg-acum-ant-num");
     cfgMesAcum = document.getElementById("cfg-mes-acum");
-    cntContratos = document.getElementById("cnt-contratos");
     cntIndicadores = document.getElementById("cnt-indicadores");
-    cntGraficos = document.getElementById("cnt-graficos");
     cntIndicadoresNum = document.getElementById("cnt-indicadores-num");
     warningsBox = document.getElementById("warnings-box");
     warningsListEl = document.getElementById("warnings-list-el");
@@ -485,7 +481,39 @@ function sincronizarMetadadosOnePageDoDOM() {
     });
 }
 
+// Menus da barra de ações: apenas um fica aberto por vez.
+function configurarMenusDoPainel() {
+    const menus = Array.from(document.querySelectorAll("[data-menu]"));
+    const alternar = (menu, abrir) => {
+        menu.querySelector(".menu-panel").hidden = !abrir;
+        menu.querySelector(".menu-toggle").setAttribute("aria-expanded", String(abrir));
+    };
+
+    menus.forEach(menu => {
+        const botao = menu.querySelector(".menu-toggle");
+        const painel = menu.querySelector(".menu-panel");
+        botao.addEventListener("click", () => alternar(menu, painel.hidden));
+        painel.addEventListener("click", event => {
+            if (event.target.closest("[data-menu-close]")) alternar(menu, false);
+        });
+        painel.addEventListener("change", event => {
+            if (event.target.type === "file") alternar(menu, false);
+        });
+        menu.addEventListener("keydown", event => {
+            if (event.key !== "Escape" || painel.hidden) return;
+            alternar(menu, false);
+            botao.focus();
+        });
+    });
+
+    document.addEventListener("click", event => {
+        menus.filter(menu => !menu.contains(event.target)).forEach(menu => alternar(menu, false));
+    });
+}
+
 function configurarEventosGerais() {
+    configurarMenusDoPainel();
+
     const capaPeriodo = document.getElementById("slide1-periodo-text");
     if (capaPeriodo) {
         capaPeriodo.addEventListener("blur", () => {
@@ -542,9 +570,9 @@ function configurarEventosGerais() {
         btnToggleDashboard.addEventListener("click", () => {
             if (typeof dashboardPanel !== 'undefined') dashboardPanel.classList.toggle("collapsed");
             const isCollapsed = dashboardPanel.classList.contains("collapsed");
-            btnToggleDashboard.classList.toggle("active", !isCollapsed);
+            btnToggleDashboard.setAttribute("aria-expanded", String(!isCollapsed));
             const textSpan = btnToggleDashboard.querySelector("span");
-            if (textSpan) textSpan.textContent = isCollapsed ? "Exibir Filtros" : "Ocultar Filtros";
+            if (textSpan) textSpan.textContent = isCollapsed ? "Exibir filtros" : "Ocultar filtros";
         });
     }
 
@@ -588,7 +616,7 @@ function configurarEventosGerais() {
             }
         });
         document.addEventListener("keydown", event => {
-            if (event.key === "Escape") {
+            if (event.key === "Escape" && !filterLocalidadeMenu.hidden) {
                 filterLocalidadeMenu.hidden = true;
                 filterLocalidadeToggle.setAttribute("aria-expanded", "false");
                 filterLocalidadeToggle.focus();
@@ -676,6 +704,7 @@ function configurarEventosGerais() {
 function atualizarModoUI() {
     const slideCaptureArea = document.getElementById("slide-capture-area");
     if (!slideCaptureArea) return;
+    btnToggleEdit?.setAttribute("aria-pressed", String(modoEdicao));
     if (modoEdicao) {
         slideCaptureArea.classList.remove("preview-mode");
         slideCaptureArea.classList.add("editing");
@@ -836,6 +865,8 @@ function atualizarEstadoDados() {
     const estado = obterEstadoDados();
     const semDados = estado.tipo !== "ok";
     document.querySelector(".workspace-body")?.classList.toggle("sem-dados", semDados);
+    // A lista de slides aparece junto com os dados e reduz a largura disponível.
+    ajustarEscalaPreview();
     [btnExportPdf, btnExportPptxStandard, btnExportPptxEditable, btnSave].forEach(botao => {
         if (botao) botao.disabled = semDados;
     });
@@ -1475,9 +1506,7 @@ function atualizarDashboardECartas(opcoes = {}) {
     const dadosOrdenados = ordenarIndicadoresPelosSlas(dadosFiltrados, AppState.slas || []);
     
     // Atualiza contadores do Painel de Controle
-    cntContratos.textContent = temDados ? obterContagemContratos() : 0;
     cntIndicadores.textContent = dadosFiltrados.length;
-    cntGraficos.textContent = dadosFiltrados.length;
     cntIndicadoresNum.textContent = obterContagemIndicadoresNumericos(dadosFiltrados);
     
     recalcularAlertasEAvisos(dadosFiltrados);
@@ -1496,12 +1525,6 @@ function atualizarDashboardECartas(opcoes = {}) {
     
     // Atualiza dropdown de versões para o contrato ativo
     atualizarDropdownVersoes();
-}
-
-function obterContagemContratos() {
-    const contratosSet = new Set();
-    AppState.excelData.forEach(row => contratosSet.add(row.contrato));
-    return contratosSet.size;
 }
 
 function obterContagemIndicadoresNumericos(dados) {
