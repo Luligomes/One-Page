@@ -310,6 +310,7 @@ function carregarDados() {
             AppState = { ...JSON.parse(JSON.stringify(DADOS_PADRAO)), ...parsed };
             // Sessões antigas ainda podem guardar os indicadores de demonstração.
             delete AppState.indicadores;
+            descartarCopiasDoCbo();
             sessionStorage.setItem("MRO_Boletim_Dados", JSON.stringify(AppState));
             localStorage.removeItem("MRO_Boletim_Dados");
             
@@ -325,6 +326,63 @@ function carregarDados() {
     } else {
         AppState = JSON.parse(JSON.stringify(DADOS_PADRAO));
     }
+}
+
+// Até dezembro de 2026, contratos novos nasciam como cópia do CBO. As funções
+// abaixo retiram só esse texto modelo; o que foi escrito pelo usuário é mantido.
+const CAMPOS_EDITORIAIS = ["destaques", "atencoes", "passos", "pendenciasMro", "pendenciasCliente"];
+
+function descartarCopiasDoCbo() {
+    const dados = AppState.dadosContratos;
+    if (!dados?.CBO) return;
+    const conteudo = item => JSON.stringify([...CAMPOS_EDITORIAIS, "cards"].map(campo => item?.[campo] || []));
+    const conteudoCbo = conteudo(dados.CBO);
+    Object.keys(dados).forEach(contrato => {
+        if (contrato !== "CBO" && dados[contrato]?.cards?.length && conteudo(dados[contrato]) === conteudoCbo) delete dados[contrato];
+    });
+}
+
+function removerTextoModeloCbo(dados, contrato) {
+    if (!dados || contrato === "CBO") return;
+
+    const cabecalho = dados.cabecalho;
+    if (cabecalho) {
+        if (obterTextoSemMarcacao(cabecalho.contrato) === "CBO") delete cabecalho.contrato;
+        if (/^One-Page Executivo [-–] CBO$/.test(obterTextoSemMarcacao(cabecalho.titulo))) delete cabecalho.titulo;
+        if (cabecalho.subtitulo && eSubtituloAutomaticoContrato(cabecalho.subtitulo, "CBO")) delete cabecalho.subtitulo;
+    }
+    CAMPOS_EDITORIAIS.forEach(campo => {
+        if (!Array.isArray(dados[campo])) return;
+        dados[campo] = dados[campo].filter(texto =>
+            !/^Insira (?:os|as) .+ do contrato CBO$/.test(obterTextoSemMarcacao(texto)));
+    });
+    (dados.reunioesExecutivas || []).forEach(reuniao => {
+        if (obterTextoSemMarcacao(reuniao.client) === "CBO") reuniao.client = contrato;
+    });
+    if (Array.isArray(dados.cards)) {
+        dados.cards = dados.cards.filter(card => obterTextoSemMarcacao(card?.title) !== "Ação inicial para CBO");
+    }
+}
+
+// Responsáveis, próxima reunião e capa pertencem a um contrato. Ao trocar, os
+// valores do anterior são guardados e não aparecem no boletim do seguinte.
+const CAMPOS_DO_BOLETIM = ["respMro", "respCliente", "proxReuniao", "capaPeriodoTexto"];
+const camposPorContrato = new Map();
+
+function trocarContratoAtivo(contrato) {
+    if (contrato === AppState.contrato) return;
+    const obterCampos = origem => Object.fromEntries(CAMPOS_DO_BOLETIM.map(campo => [campo, origem[campo]]));
+    camposPorContrato.set(AppState.contrato, {
+        ...obterCampos(AppState),
+        direcionadoresAcoes: AppState.acoes?.direcionadoresAcoes
+    });
+    const { direcionadoresAcoes, ...campos } = camposPorContrato.get(contrato) || obterCampos(DADOS_PADRAO);
+    Object.assign(AppState, campos, { contrato });
+    versaoPendente = true;
+    AppState.acoes = {
+        ...AppState.acoes,
+        direcionadoresAcoes: direcionadoresAcoes || [...DADOS_PADRAO.acoes.direcionadoresAcoes]
+    };
 }
 
 function sincronizarDadosContratoAtivo() {
@@ -346,18 +404,18 @@ function sincronizarDadosContratoAtivo() {
         }
         
         AppState.dadosContratos[c] = {
-            destaques: ["Insira os destaques do contrato " + c],
-            atencoes: ["Insira os pontos de atenção do contrato " + c],
-            passos: ["Insira os próximos passos do contrato " + c],
-            pendenciasMro: ["Insira as pendências MRO do contrato " + c],
-            pendenciasCliente: ["Insira as pendências do Cliente do contrato " + c],
+            destaques: [],
+            atencoes: [],
+            passos: [],
+            pendenciasMro: [],
+            pendenciasCliente: [],
             reunioesExecutivas: JSON.parse(JSON.stringify(reunioesCli)),
             slide11Participants: ["Participante 1", "Participante 2", "Participante 3"],
-            cards: [
-                { id: Date.now(), title: "Ação inicial para " + c, prazo: "dd/mm/aaaa", responsavel: "Responsável MRO", origem: "Interna", status: "nova" }
-            ]
+            cards: []
         };
     }
+
+    removerTextoModeloCbo(AppState.dadosContratos[c], c);
 
     // Cabeçalhos pertencem ao contrato, não ao estado global da última tela
     // exibida. Assim, ao alternar o filtro, um título editado em outro
@@ -430,6 +488,7 @@ function renderizarDadosGlobais() {
     }
     
     if (typeof renderTabelaSLAs === 'function') renderTabelaSLAs();
+    gerarTabelaCronograma();
     
     if (typeof renderKanbanCards === 'function') renderKanbanCards();
 }
@@ -579,7 +638,7 @@ function configurarEventosGerais() {
     if (typeof filterContrato !== 'undefined' && filterContrato) {
         filterContrato.addEventListener("change", async (e) => {
             const contratoSelecionado = e.target.value;
-            AppState.contrato = contratoSelecionado;
+            trocarContratoAtivo(contratoSelecionado);
             sincronizarDadosContratoAtivo();
             await recarregarContratoAtivo();
         });
@@ -634,11 +693,7 @@ function configurarEventosGerais() {
     if (typeof btnUpdateCharts !== 'undefined' && btnUpdateCharts) {
         btnUpdateCharts.addEventListener("click", async () => {
             if (typeof processarConfiguracoesEAtualizar === 'function') processarConfiguracoesEAtualizar();
-            if (typeof window.carregarDoSupabaseERenderizar === 'function') {
-                await window.carregarDoSupabaseERenderizar();
-            } else {
-                if (typeof atualizarDashboardECartas === 'function') atualizarDashboardECartas();
-            }
+            await atualizarContratoAtivo();
         });
     }
 
@@ -668,7 +723,7 @@ function configurarEventosGerais() {
         });
     }
 
-    document.getElementById("btn-estado-tentar")?.addEventListener("click", tentarCarregarNovamente);
+    document.getElementById("btn-estado-tentar")?.addEventListener("click", atualizarContratoAtivo);
 
     if (typeof btnToggleEdit !== 'undefined' && btnToggleEdit) {
         btnToggleEdit.addEventListener("click", () => {
@@ -817,7 +872,7 @@ async function atualizarDropdownVersoes() {
         optionErro.textContent = "Não foi possível carregar as versões";
         optionErro.disabled = true;
         selectVersionsContract.appendChild(optionErro);
-        return [];
+        return null;
     }
 
     versoesFiltradas.forEach(v => {
@@ -839,6 +894,7 @@ async function atualizarDropdownVersoes() {
 let erroCarregamentoDados = null;
 let carregandoDados = false;
 let ultimaConsultaDados = 0;
+// Verdadeiro até os textos da última versão salva do contrato serem carregados.
 let versaoPendente = false;
 
 function obterEstadoDados() {
@@ -857,6 +913,9 @@ function obterEstadoDados() {
     }
     if (!(AppState.excelData || []).some(row => row.contrato === contrato)) {
         return { tipo: "vazio", titulo: "Sem dados para este contrato", mensagem: `${contrato} ainda não tem resultados cadastrados. Importe uma planilha ou cadastre os indicadores.` };
+    }
+    if (versaoPendente) {
+        return { tipo: "carregando", titulo: "Carregando dados...", mensagem: `Buscando os textos salvos de ${contrato}.` };
     }
     return { tipo: "ok", titulo: "", mensagem: "" };
 }
@@ -894,18 +953,17 @@ async function recarregarContratoAtivo() {
     versaoPendente = true;
     await window.carregarDoSupabaseERenderizar();
     if (requisicao !== requisicaoCarregamentoContratoAtual || filterContrato.value !== contrato) return;
-    if (obterEstadoDados().tipo !== "ok") return;
-    versaoPendente = false;
+    if (carregandoDados || erroCarregamentoDados || !AppState.excelData?.length) return;
     await carregarUltimaVersaoContratoAutomaticamente(contrato, requisicao);
 }
 
-async function tentarCarregarNovamente() {
+async function atualizarContratoAtivo() {
     if (window.erroListaContratos) {
         await window.carregarListaClientesSupabase();
         atualizarDashboardECartas();
         return;
     }
-    // Se a falha ocorreu em uma simples atualização, os textos em edição são mantidos.
+    // Com os textos já carregados, atualiza só os resultados e mantém o que está em edição.
     if (versaoPendente) await recarregarContratoAtivo();
     else await window.carregarDoSupabaseERenderizar();
 }
@@ -918,8 +976,19 @@ async function carregarUltimaVersaoContratoAutomaticamente(contrato, requisicaoC
         return false;
     }
 
-    const ultimaVersao = Array.isArray(versoes) ? versoes[0] : null;
-    if (!ultimaVersao) return false;
+    if (!Array.isArray(versoes)) {
+        // Sem os textos salvos, um novo salvamento poderia registrar um boletim em branco.
+        erroCarregamentoDados = "Os textos salvos não puderam ser carregados. Verifique a conexão com a internet e tente novamente.";
+        atualizarDashboardECartas();
+        return false;
+    }
+
+    versaoPendente = false;
+    const ultimaVersao = versoes[0];
+    if (!ultimaVersao) {
+        atualizarDashboardECartas();
+        return false;
+    }
 
     const restaurouSlas = restaurarInformacoesComplementaresDaVersao(ultimaVersao.dados);
     salvarDados();
@@ -1523,8 +1592,9 @@ function atualizarDashboardECartas(opcoes = {}) {
     recriarSlidesGraficosDinamicamente(dadosOrdenados);
     renderizarMenuSlides();
     
-    // Atualiza dropdown de versões para o contrato ativo
-    atualizarDropdownVersoes();
+    // Atualiza dropdown de versões para o contrato ativo. Durante a carga do
+    // contrato, a própria carga já faz essa consulta.
+    if (!versaoPendente) atualizarDropdownVersoes();
 }
 
 function obterContagemIndicadoresNumericos(dados) {
@@ -2885,12 +2955,6 @@ window.aplicarRegistrosImportados = function(records) {
     })));
 
     const contratos = [...new Set(records.map(record => record.cliente))];
-    contratos.forEach(contrato => {
-        if (!AppState.dadosContratos?.[contrato]) {
-            AppState.contrato = contrato;
-            sincronizarDadosContratoAtivo();
-        }
-    });
 
     const contratoInicial = records[0].cliente;
     const competenciaInicial = typeof obterUltimaCompetenciaImportada === "function"
@@ -2900,7 +2964,7 @@ window.aplicarRegistrosImportados = function(records) {
             const [mesUltimo, anoUltimo] = String(ultima || "").split('/').map(Number);
             return anoAtual * 12 + mesAtual > anoUltimo * 12 + mesUltimo ? record.competencia : ultima;
         }, records[0].competencia);
-    AppState.contrato = contratoInicial;
+    trocarContratoAtivo(contratoInicial);
     const [mes, ano] = competenciaInicial.split('/');
     const nomesMeses = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
     AppState.periodo = `${nomesMeses[parseInt(mes, 10) - 1]}/${ano}`;

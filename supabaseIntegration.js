@@ -357,9 +357,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
             alert("Importação concluída com sucesso no Supabase!");
             closeModal();
-            if (typeof window.carregarDoSupabaseERenderizar === 'function') {
-                await window.carregarDoSupabaseERenderizar();
-            }
+            await atualizarContratoAtivo();
         } catch (e) {
             console.error("Dados salvos, mas houve erro ao atualizar a tela:", e);
             alert("Os dados foram salvos no Supabase, mas a tela não pôde ser atualizada: " + e.message);
@@ -468,7 +466,7 @@ async function executarImportacaoSupabase(records) {
         const clienteImportado = records[0].cliente;
         const compImportada = obterUltimaCompetenciaImportada(records) || records[0].competencia;
         
-        AppState.contrato = clienteImportado;
+        trocarContratoAtivo(clienteImportado);
         
         const selectVersao = document.getElementById('filter-contrato');
         if (selectVersao) {
@@ -486,10 +484,6 @@ async function executarImportacaoSupabase(records) {
                 opt.text = clienteImportado;
                 selectVersao.appendChild(opt);
                 selectVersao.value = clienteImportado;
-                
-                if (window.AppState && !window.AppState.dadosContratos[clienteImportado]) {
-                    window.AppState.dadosContratos[clienteImportado] = JSON.parse(JSON.stringify(window.AppState.dadosContratos['CBO'] || {}));
-                }
             }
         }
         
@@ -544,14 +538,6 @@ async function carregarListaClientesSupabase() {
         if (error) throw error;
         if (data && data.length > 0) {
             const clientesAtivos = data.filter(c => !window.MROGestaoConfig?.contratoArquivado(c.nome_cliente));
-            AppState.dadosContratos = AppState.dadosContratos || {};
-            clientesAtivos.forEach(c => {
-                const nome = c.nome_cliente;
-                if (!AppState.dadosContratos[nome]) {
-                    // Clona a estrutura do CBO para garantir que o front-end n quebre
-                    AppState.dadosContratos[nome] = JSON.parse(JSON.stringify(AppState.dadosContratos['CBO'] || {}));
-                }
-            });
 
             // O filtro precisa ser reconstruído sempre que o app abre, mesmo se
             // os contratos já estiverem no cache local.

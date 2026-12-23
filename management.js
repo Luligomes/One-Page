@@ -483,7 +483,7 @@
         el("management-modal").hidden = true;
         try {
             if (typeof carregarListaClientesSupabase === "function") await carregarListaClientesSupabase();
-            if (appState()?.contrato && appState().contrato !== "todos" && typeof window.carregarDoSupabaseERenderizar === "function") await window.carregarDoSupabaseERenderizar();
+            if (appState()?.contrato && appState().contrato !== "todos" && typeof atualizarContratoAtivo === "function") await atualizarContratoAtivo();
         } catch (error) { console.warn("Não foi possível atualizar o painel após a gestão:", error); }
     }
 
