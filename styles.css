@@ -2605,3 +2605,13 @@ tr.row-status-red [data-field="atual"], tr.row-status-red [data-field="m1"], tr.
         overflow: auto;
     }
 }
+
+/* Situação dos dados: sem resultados reais, os slides não são exibidos */
+.estado-dados { display: none; }
+.sem-dados .estado-dados { display: block; margin: auto; padding: 48px 24px; max-width: 520px; text-align: center; color: #475569; }
+.sem-dados .estado-dados h2 { margin-bottom: 8px; color: #0f2b5c; font-family: 'Outfit', sans-serif; font-size: 22px; }
+.sem-dados .estado-dados .btn { margin: 20px auto 0; }
+.estado-dados .btn[hidden] { display: none; }
+.sem-dados .slide-scale-container,
+.sem-dados .slides-sidebar { display: none; }
+.dashboard-panel .btn:disabled { opacity: 0.5; cursor: not-allowed; }

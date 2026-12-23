@@ -26,7 +26,8 @@ function atualizarStatusBases() {
    Boletim Clientes — Lógica Principal (JavaScript)
    ========================================================================== */
 
-// Dados Padrão (Fallback)
+// Estado inicial da interface. Não contém resultados: números só podem vir do
+// banco ou de uma planilha importada.
 const DADOS_PADRAO = {
     contrato: "CBO",
     periodo: "Jul/2026",
@@ -34,114 +35,12 @@ const DADOS_PADRAO = {
     respMro: "Nome",
     respCliente: "Nome",
     proxReuniao: "dd/mm/aaaa",
-    destaques: [
-        "Catalogação e recontagem das caixas com código SAP",
-        "Utilização do aplicativo para atendimento"
-    ],
-    atencoes: [
-        "Processo da renovação contratual com Suprimentos/Comercial"
-    ],
-    passos: [
-        "Transferência do estoque do G3 para galpão provisório lonado",
-        "Implementação do app de endereçamento e mooving dos materiais para o lonado"
-    ],
-    pendenciasMro: [
-        "Continuidade da reorganização dos mangotes"
-    ],
-    pendenciasCliente: [
-        "Validação da liderança de encarregado para serviços Spot docagem"
-    ],
-    slas: [
-        { sla: "Acidentes do Trabalho CPT", meta: "0", atual: "0 -", m1: "0", acumulado: "0", status: "green", icon: "warning" },
-        { sla: "Acidentes do Trabalho SPT", meta: "0", atual: "0 -", m1: "0", acumulado: "0", status: "green", icon: "warning" },
-        { sla: "Assertividade no Recebimento", meta: "95,0%", atual: "100,0% -", m1: "100,0%", acumulado: "99,7%", status: "green", icon: "target" }
-    ],
-    indicadores: [
-        {
-            id: "cpt",
-            title: "Acidentes do Trabalho CPT",
-            meta: "0",
-            formula: "Nº de Acidentes CPT",
-            comment: "Comentário sobre o indicador:",
-            dados: [0, 0, 0, 0, 0, 0, 0, null, null, null, null, null],
-            metaDados: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            acum2026: 0,
-            acum2025: null,
-            arrow: "down",
-            isPercentage: false,
-            yMax: 5
-        },
-        {
-            id: "spt",
-            title: "Acidentes do Trabalho SPT",
-            meta: "0",
-            formula: "Nº de Acidentes SPT",
-            comment: "Comentário sobre o indicador:",
-            dados: [0, 0, 0, 0, 0, 0, 0, null, null, null, null, null],
-            metaDados: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            acum2026: 0,
-            acum2025: null,
-            arrow: "down",
-            isPercentage: false,
-            yMax: 5
-        },
-        {
-            id: "descarga",
-            title: "Nível de Serviço de Descarga",
-            meta: "100,0%",
-            formula: "Total de materiais descarregados em até 3h/Total materiais recebidos",
-            comment: "Comentário sobre o indicador:",
-            dados: [null, null, null, null, 100, 100, 100, null, null, null, null, null],
-            metaDados: [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100],
-            acum2026: 100,
-            acum2025: null,
-            arrow: "up",
-            isPercentage: true,
-            yMax: 120
-        },
-        {
-            id: "ofr",
-            title: "Order Fill Rate (OFR)",
-            meta: "97,0%",
-            formula: "Pedidos entregue OTIF / Total de pedidos",
-            comment: "Comentário sobre o indicador:",
-            dados: [61.0, 10.6, 11.4, 18.3, 23.9, 17.2, 31.7, null, null, null, null, null],
-            metaDados: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            acum2026: 24.9,
-            acum2025: null,
-            arrow: "up",
-            isPercentage: true,
-            yMax: 120
-        },
-        {
-            id: "qi",
-            title: "Quality Inbound (QI)",
-            meta: "99,0%",
-            formula: "Total de recebimentos no prazo de 12h / total de recebimentos realizados",
-            comment: "Comentário sobre o indicador:",
-            dados: [100.0, 100.0, 98.5, 99.4, 100.0, 100.0, 99.7, null, null, null, null, null],
-            metaDados: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            acum2026: 99.7,
-            acum2025: null,
-            arrow: "up",
-            isPercentage: true,
-            yMax: 120
-        },
-        {
-            id: "turnover",
-            title: "Turnover",
-            meta: "97,0%",
-            formula: "FTEs substituídos/Total de FTEs",
-            comment: "Comentário sobre o indicador:",
-            dados: [null, null, null, null, 98.7, 97.9, 99.0, null, null, null, null, null],
-            metaDados: [97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97, 97],
-            acum2026: 98.5,
-            acum2025: null,
-            arrow: "up",
-            isPercentage: true,
-            yMax: 120
-        }
-    ],
+    destaques: [],
+    atencoes: [],
+    passos: [],
+    pendenciasMro: [],
+    pendenciasCliente: [],
+    slas: [],
     acoes: {
         direcionadoresAcoes: [
             "Consolidar ações geradas no boletim do período.",
@@ -172,7 +71,6 @@ let filterLocalidadeResumo;
 let excelFileInput;
 let excelFileInputAnterior;
 let btnUpdateCharts;
-let btnLoadTemplate;
 let btnExportPdf;
 let btnExportPptxStandard;
 let btnExportPptxEditable;
@@ -217,7 +115,6 @@ function mapearElementosDOM() {
     excelFileInput = document.getElementById("excel-file-input");
     excelFileInputAnterior = document.getElementById("excel-file-input-anterior");
     btnUpdateCharts = document.getElementById("btn-update-charts");
-    btnLoadTemplate = document.getElementById("btn-load-template");
     btnExportPdf = document.getElementById("btn-export-pdf");
     btnExportPptxStandard = document.getElementById("btn-export-pptx-standard");
     btnExportPptxEditable = document.getElementById("btn-export-pptx-editable");
@@ -414,10 +311,11 @@ function carregarDados() {
     if (saved) {
         try {
             const parsed = JSON.parse(saved);
-            AppState = { ...DADOS_PADRAO, ...parsed };
+            AppState = { ...JSON.parse(JSON.stringify(DADOS_PADRAO)), ...parsed };
+            // Sessões antigas ainda podem guardar os indicadores de demonstração.
+            delete AppState.indicadores;
             sessionStorage.setItem("MRO_Boletim_Dados", JSON.stringify(AppState));
             localStorage.removeItem("MRO_Boletim_Dados");
-            if (!AppState.indicadores) AppState.indicadores = DADOS_PADRAO.indicadores;
             
             if (AppState.excelData && Array.isArray(AppState.excelData) && AppState.excelData.length > 0) {
                 if (AppState.excelData[0].mesIdx === undefined) {
@@ -537,12 +435,6 @@ function renderizarDadosGlobais() {
     
     if (typeof renderTabelaSLAs === 'function') renderTabelaSLAs();
     
-    if (AppState.indicadores) {
-        AppState.indicadores.forEach(ind => {
-            if (typeof atualizarSetaHTML === 'function') atualizarSetaHTML(ind.id, ind.arrow);
-        });
-    }
-    
     if (typeof renderKanbanCards === 'function') renderKanbanCards();
 }
 
@@ -659,18 +551,9 @@ function configurarEventosGerais() {
     if (typeof filterContrato !== 'undefined' && filterContrato) {
         filterContrato.addEventListener("change", async (e) => {
             const contratoSelecionado = e.target.value;
-            const requisicaoContrato = ++requisicaoCarregamentoContratoAtual;
             AppState.contrato = contratoSelecionado;
             sincronizarDadosContratoAtivo();
-            if (AppState.contrato !== "todos" && typeof window.carregarDoSupabaseERenderizar === 'function' && window.supabaseClientObj) {
-                await window.carregarDoSupabaseERenderizar();
-                if (requisicaoContrato === requisicaoCarregamentoContratoAtual && filterContrato.value === contratoSelecionado) {
-                    await carregarUltimaVersaoContratoAutomaticamente(contratoSelecionado, requisicaoContrato);
-                }
-            } else {
-                if (typeof atualizarFiltrosLocalidade === 'function') atualizarFiltrosLocalidade();
-                if (typeof atualizarDashboardECartas === 'function') atualizarDashboardECartas();
-            }
+            await recarregarContratoAtivo();
         });
     }
 
@@ -746,13 +629,18 @@ function configurarEventosGerais() {
     }
 
     if (typeof btnReload !== 'undefined' && btnReload) {
-        btnReload.addEventListener("click", () => {
-            carregarDados();
-            sincronizarDadosContratoAtivo();
-            if (typeof atualizarDashboardECartas === 'function') atualizarDashboardECartas();
-            if (typeof mostrarNotificacao === 'function') mostrarNotificacao("Dados recarregados com sucesso!", "success");
+        btnReload.addEventListener("click", async () => {
+            if (!filterContrato.value || filterContrato.value === "todos") {
+                mostrarNotificacao("Escolha um contrato para recarregar os dados.", "error");
+                return;
+            }
+            if (!confirm("Recarregar os dados do banco? Textos que ainda não foram salvos serão substituídos pela última versão salva.")) return;
+            await recarregarContratoAtivo();
+            if (obterEstadoDados().tipo === "ok") mostrarNotificacao("Dados recarregados do banco.", "success");
         });
     }
+
+    document.getElementById("btn-estado-tentar")?.addEventListener("click", tentarCarregarNovamente);
 
     if (typeof btnToggleEdit !== 'undefined' && btnToggleEdit) {
         btnToggleEdit.addEventListener("click", () => {
@@ -864,9 +752,6 @@ document.addEventListener("DOMContentLoaded", () => {
     gerarTabelaCronograma();
     atualizarDashboardECartas();
     
-    if (typeof carregarMockDadosPlanilha !== 'undefined' && typeof btnLoadTemplate !== 'undefined' && btnLoadTemplate) {
-        btnLoadTemplate.addEventListener("click", carregarMockDadosPlanilha);
-    }
 });
 
 
@@ -918,6 +803,80 @@ async function atualizarDropdownVersoes() {
     }
 
     return versoesFiltradas;
+}
+
+// Situação dos dados exibidos. Enquanto não houver resultados reais do contrato
+// selecionado, os slides ficam ocultos e não podem ser salvos nem exportados.
+let erroCarregamentoDados = null;
+let carregandoDados = false;
+let ultimaConsultaDados = 0;
+let versaoPendente = false;
+
+function obterEstadoDados() {
+    const contrato = filterContrato?.value;
+    if (window.erroListaContratos) {
+        return { tipo: "erro", titulo: "Não foi possível carregar os contratos", mensagem: window.erroListaContratos };
+    }
+    if (!contrato || contrato === "todos") {
+        return { tipo: "selecione", titulo: "Escolha um contrato", mensagem: "Selecione um contrato no filtro para ver o boletim." };
+    }
+    if (carregandoDados) {
+        return { tipo: "carregando", titulo: "Carregando dados...", mensagem: `Buscando os resultados de ${contrato}.` };
+    }
+    if (erroCarregamentoDados) {
+        return { tipo: "erro", titulo: "Não foi possível carregar os dados", mensagem: erroCarregamentoDados };
+    }
+    if (!(AppState.excelData || []).some(row => row.contrato === contrato)) {
+        return { tipo: "vazio", titulo: "Sem dados para este contrato", mensagem: `${contrato} ainda não tem resultados cadastrados. Importe uma planilha ou cadastre os indicadores.` };
+    }
+    return { tipo: "ok", titulo: "", mensagem: "" };
+}
+
+function atualizarEstadoDados() {
+    const estado = obterEstadoDados();
+    const semDados = estado.tipo !== "ok";
+    document.querySelector(".workspace-body")?.classList.toggle("sem-dados", semDados);
+    [btnExportPdf, btnExportPptxStandard, btnExportPptxEditable, btnSave].forEach(botao => {
+        if (botao) botao.disabled = semDados;
+    });
+    const titulo = document.getElementById("estado-dados-titulo");
+    const mensagem = document.getElementById("estado-dados-mensagem");
+    const tentar = document.getElementById("btn-estado-tentar");
+    if (titulo) titulo.textContent = estado.titulo;
+    if (mensagem) mensagem.textContent = estado.mensagem;
+    if (tentar) tentar.hidden = estado.tipo !== "erro";
+    return estado;
+}
+window.atualizarEstadoDados = atualizarEstadoDados;
+
+function dadosProntosPara(acao) {
+    const estado = obterEstadoDados();
+    if (estado.tipo === "ok") return true;
+    mostrarNotificacao(`Não é possível ${acao}: ${estado.titulo.toLocaleLowerCase("pt-BR")}.`, "error");
+    return false;
+}
+
+// Busca os resultados do contrato selecionado e, em seguida, a última versão salva.
+async function recarregarContratoAtivo() {
+    const contrato = filterContrato.value;
+    const requisicao = ++requisicaoCarregamentoContratoAtual;
+    versaoPendente = true;
+    await window.carregarDoSupabaseERenderizar();
+    if (requisicao !== requisicaoCarregamentoContratoAtual || filterContrato.value !== contrato) return;
+    if (obterEstadoDados().tipo !== "ok") return;
+    versaoPendente = false;
+    await carregarUltimaVersaoContratoAutomaticamente(contrato, requisicao);
+}
+
+async function tentarCarregarNovamente() {
+    if (window.erroListaContratos) {
+        await window.carregarListaClientesSupabase();
+        atualizarDashboardECartas();
+        return;
+    }
+    // Se a falha ocorreu em uma simples atualização, os textos em edição são mantidos.
+    if (versaoPendente) await recarregarContratoAtivo();
+    else await window.carregarDoSupabaseERenderizar();
 }
 
 async function carregarUltimaVersaoContratoAutomaticamente(contrato, requisicaoContrato) {
@@ -1098,7 +1057,7 @@ function mesclarRegistrosImportados(registrosImportados) {
 }
 
 function obterAnotacoesIndicadoresDaVersao() {
-    return (AppState.indicadores || []).map(indicador => ({
+    return obterDadosFiltrados().map(indicador => ({
         // contrato + localidade + indicador são a identidade estável do cartão.
         contrato: indicador.scopeContrato || indicador.contrato || AppState.contrato,
         localidade: indicador.scopeLocalidade || indicador.localidade || "todos",
@@ -1108,7 +1067,8 @@ function obterAnotacoesIndicadoresDaVersao() {
         arrow: indicador.arrow,
         status: indicador.status,
         icon: indicador.icon,
-        acumAnterior: indicador.acumAnterior
+        // Só o valor ajustado manualmente é guardado; o calculado vem da base.
+        acumAnterior: indicador.sourceRows.find(row => row.acumAnteriorOverride !== undefined)?.acumAnteriorOverride
     }));
 }
 
@@ -1215,6 +1175,7 @@ function restaurarInformacoesComplementaresDaVersao(dadosVersao) {
 
 // Salva o conteúdo editorial no Supabase para compartilhamento e persistência.
 async function salvarNovaVersao() {
+    if (!dadosProntosPara("salvar")) return null;
     if (document.activeElement && typeof document.activeElement.blur === "function") {
         document.activeElement.blur();
     }
@@ -1411,15 +1372,6 @@ function obterAcumuladoHistoricoFixo(contrato, localidade, indicador) {
     return parseFloat((mediasMensais.reduce((a, b) => a + b, 0) / mediasMensais.length).toFixed(1));
 }
 
-const SLOT_INDICADORES = [
-    { key: "cpt", name: "Acidentes do Trabalho CPT", isPercentage: false, formula: "Nº de Acidentes CPT" },
-    { key: "spt", name: "Acidentes do Trabalho SPT", isPercentage: false, formula: "Nº de Acidentes SPT" },
-    { key: "descarga", name: "Nível de Serviço de Descarga", isPercentage: true, formula: "Percentual de Descarga" },
-    { key: "ofr", name: "Order Fill Rate (OFR)", isPercentage: true, formula: "Percentual de OFR" },
-    { key: "qi", name: "Quality Inbound (QI)", isPercentage: true, formula: "Percentual de QI" },
-    { key: "turnover", name: "Turnover", isPercentage: true, formula: "Média de Turnover" }
-];
-
 function obterLocalidadesSelecionadas() {
     if (!filterLocalidade) return ["todos"];
     const selecionadas = [...filterLocalidade.querySelectorAll('input[type="checkbox"]:checked')]
@@ -1503,14 +1455,17 @@ function atualizarDashboardECartas(opcoes = {}) {
     // Sincroniza dados do contrato ativo antes de renderizar (destaques, reuniões, etc.)
     sincronizarDadosContratoAtivo();
     
+    const temDados = atualizarEstadoDados().tipo === "ok";
     renderizarDadosGlobais();
     
-    const dadosFiltrados = obterDadosFiltrados();
+    const dadosFiltrados = temDados ? obterDadosFiltrados() : [];
 
     // O One Page é a fonte da ordem de apresentação. Acidentes CPT e SPT são
     // prioridades fixas; os demais indicadores respeitam a sequência escolhida
     // pelo usuário na tabela de SLA.
-    if (opcoes.preservarSlas) {
+    if (!temDados) {
+        // Os slides estão ocultos; a tabela é refeita quando os dados chegarem.
+    } else if (opcoes.preservarSlas) {
         atualizarSlasPreservandoSelecao(dadosFiltrados, AppState.slas || []);
     } else {
         atualizarSlasComDadosExcel(dadosFiltrados);
@@ -1520,8 +1475,8 @@ function atualizarDashboardECartas(opcoes = {}) {
     const dadosOrdenados = ordenarIndicadoresPelosSlas(dadosFiltrados, AppState.slas || []);
     
     // Atualiza contadores do Painel de Controle
-    cntContratos.textContent = obterContagemContratos();
-    cntIndicadores.textContent = obterContagemIndicadoresUnicos();
+    cntContratos.textContent = temDados ? obterContagemContratos() : 0;
+    cntIndicadores.textContent = dadosFiltrados.length;
     cntGraficos.textContent = dadosFiltrados.length;
     cntIndicadoresNum.textContent = obterContagemIndicadoresNumericos(dadosFiltrados);
     
@@ -1544,15 +1499,9 @@ function atualizarDashboardECartas(opcoes = {}) {
 }
 
 function obterContagemContratos() {
-    if (!AppState.excelData) return 1;
     const contratosSet = new Set();
     AppState.excelData.forEach(row => contratosSet.add(row.contrato));
     return contratosSet.size;
-}
-
-function obterContagemIndicadoresUnicos() {
-    const dados = obterDadosFiltrados();
-    return dados.length;
 }
 
 function obterContagemIndicadoresNumericos(dados) {
@@ -1582,20 +1531,8 @@ function obterIndicePeriodoAtivo() {
 
 // Sincroniza metadados gerais de volta na base (seja no Excel ou no fallback)
 function sincronizarMetadadosIndicador(ind) {
-    if (!AppState.excelData) {
-        const idx = AppState.indicadores.findIndex(i => i.id === ind.id || i.title === ind.indicador);
-        if (idx !== -1) {
-            AppState.indicadores[idx].meta = ind.meta;
-            AppState.indicadores[idx].formula = ind.formula;
-            AppState.indicadores[idx].comment = ind.comment;
-            AppState.indicadores[idx].arrow = ind.arrow;
-            AppState.indicadores[idx].status = ind.status;
-            AppState.indicadores[idx].icon = ind.icon;
-        }
-        salvarDados();
-        return [];
-    }
-    
+    if (!AppState.excelData) return;
+
     let found = false;
     AppState.excelData.forEach(row => {
         const matchContrato = row.contrato === ind.contrato;
@@ -1622,20 +1559,8 @@ function sincronizarMetadadosIndicador(ind) {
 
 // Sincroniza valores numéricos mensais e acumulados de volta na base
 function sincronizarValoresGrafico(ind) {
-    if (!AppState.excelData) {
-        const idx = AppState.indicadores.findIndex(i =>
-            i.id === ind.id || (i.indicador || i.title) === ind.indicador
-        );
-        if (idx !== -1) {
-            AppState.indicadores[idx].dados = [...ind.dados];
-            AppState.indicadores[idx].metaDados = [...ind.metaDados];
-            AppState.indicadores[idx].acum2025 = ind.acumAnterior;
-            AppState.indicadores[idx].acum2026 = ind.acumAtual;
-        }
-        salvarDados();
-        return;
-    }
-    
+    if (!AppState.excelData) return [];
+
     // As referências são capturadas no momento em que o gráfico é montado.
     // Assim, editar um slide nunca alcança linhas pertencentes a outro indicador.
     const scopeContrato = ind.scopeContrato && ind.scopeContrato !== "todos"
@@ -1863,28 +1788,13 @@ function obterDadosFiltrados() {
                 );
             }
 
-            if (oldAcum === null) {
-                // Fallback
-                const fallbackIdx = SLOT_INDICADORES.findIndex(slot => {
-                    const nameLower = ind.indicador.toLowerCase();
-                    return nameLower.includes(slot.key);
-                });
-                if (fallbackIdx !== -1 && AppState.indicadores[fallbackIdx]) {
-                    oldAcum = AppState.indicadores[fallbackIdx].acum2025;
-                }
-            }
-            
             ind.acumAnterior = oldAcum !== null ? oldAcum : 0;
         });
         
         return consolidatedList;
     }
     
-    // Caso padrão (fallback sem planilha carregada, usando AppState.indicadores)
-    return AppState.indicadores.map(ind => {
-        if (!ind.indicador) ind.indicador = ind.title;
-        return ind;
-    });
+    return [];
 }
 
 function obterSetaSVG(direcao) {
@@ -2937,6 +2847,8 @@ function processExcelData(matrix) {
 window.aplicarRegistrosImportados = function(records) {
     if (!Array.isArray(records) || records.length === 0) return;
 
+    erroCarregamentoDados = null;
+    window.erroListaContratos = null;
     AppState.excelData = mesclarRegistrosImportados(records.map(record => ({
         localidade: record.localidade,
         contrato: record.cliente,
@@ -2988,70 +2900,6 @@ window.aplicarRegistrosImportados = function(records) {
     selecionarSlide(1);
 };
     
-    // Carrega os dados de simulação (Mock) no exato formato transacional da imagem
-function carregarMockDadosPlanilha() {
-    const mockExcelRows = [
-        ["Localidade", "Cliente", "Pilar", "Grupo", "Indicador", "Mês", "Dados Base", "Meta", "Fórmula de Cálculo"],
-        
-        // Enel CE - OFR (Janeiro a Julho)
-        ["Fortaleza", "Enel CE", "Processos", "Expedição", "Order Fill Rate (OFR)", "01/01/2026", 0.61, "97,0%", "Pedidos entregues OTIF / Total de pedidos"],
-        ["Fortaleza", "Enel CE", "Processos", "Expedição", "Order Fill Rate (OFR)", "01/02/2026", 0.106, "97,0%", "Pedidos entregues OTIF / Total de pedidos"],
-        ["Fortaleza", "Enel CE", "Processos", "Expedição", "Order Fill Rate (OFR)", "01/03/2026", 0.114, "97,0%", "Pedidos entregues OTIF / Total de pedidos"],
-        ["Fortaleza", "Enel CE", "Processos", "Expedição", "Order Fill Rate (OFR)", "01/04/2026", 0.183, "97,0%", "Pedidos entregues OTIF / Total de pedidos"],
-        ["Fortaleza", "Enel CE", "Processos", "Expedição", "Order Fill Rate (OFR)", "01/05/2026", 0.239, "97,0%", "Pedidos entregues OTIF / Total de pedidos"],
-        ["Fortaleza", "Enel CE", "Processos", "Expedição", "Order Fill Rate (OFR)", "01/06/2026", 0.172, "97,0%", "Pedidos entregues OTIF / Total de pedidos"],
-        ["Fortaleza", "Enel CE", "Processos", "Expedição", "Order Fill Rate (OFR)", "01/07/2026", 0.317, "97,0%", "Pedidos entregues OTIF / Total de pedidos"],
-        
-        // Enel CE - QI (Janeiro a Julho)
-        ["Fortaleza", "Enel CE", "Processos", "Recebimento", "Quality Inbound (QI)", "01/01/2026", 1.0, "99,0%", "Total de recebimentos no prazo / total realizado"],
-        ["Fortaleza", "Enel CE", "Processos", "Recebimento", "Quality Inbound (QI)", "01/02/2026", 1.0, "99,0%", "Total de recebimentos no prazo / total realizado"],
-        ["Fortaleza", "Enel CE", "Processos", "Recebimento", "Quality Inbound (QI)", "01/03/2026", 0.985, "99,0%", "Total de recebimentos no prazo / total realizado"],
-        ["Fortaleza", "Enel CE", "Processos", "Recebimento", "Quality Inbound (QI)", "01/04/2026", 0.994, "99,0%", "Total de recebimentos no prazo / total realizado"],
-        ["Fortaleza", "Enel CE", "Processos", "Recebimento", "Quality Inbound (QI)", "01/05/2026", 1.0, "99,0%", "Total de recebimentos no prazo / total realizado"],
-        ["Fortaleza", "Enel CE", "Processos", "Recebimento", "Quality Inbound (QI)", "01/06/2026", 1.0, "99,0%", "Total de recebimentos no prazo / total realizado"],
-        ["Fortaleza", "Enel CE", "Processos", "Recebimento", "Quality Inbound (QI)", "01/07/2026", 0.997, "99,0%", "Total de recebimentos no prazo / total realizado"],
-        
-        // Enel CE - CPT (Janeiro a Julho)
-        ["Fortaleza", "Enel CE", "SMS", "Saúde Ocupacional", "Acidentes do Trabalho CPT", "01/01/2026", 0, "0", "Nº de Acidentes CPT"],
-        ["Fortaleza", "Enel CE", "SMS", "Saúde Ocupacional", "Acidentes do Trabalho CPT", "01/02/2026", 0, "0", "Nº de Acidentes CPT"],
-        ["Fortaleza", "Enel CE", "SMS", "Saúde Ocupacional", "Acidentes do Trabalho CPT", "01/03/2026", 0, "0", "Nº de Acidentes CPT"],
-        ["Fortaleza", "Enel CE", "SMS", "Saúde Ocupacional", "Acidentes do Trabalho CPT", "01/04/2026", 0, "0", "Nº de Acidentes CPT"],
-        ["Fortaleza", "Enel CE", "SMS", "Saúde Ocupacional", "Acidentes do Trabalho CPT", "01/05/2026", 0, "0", "Nº de Acidentes CPT"],
-        ["Fortaleza", "Enel CE", "SMS", "Saúde Ocupacional", "Acidentes do Trabalho CPT", "01/06/2026", 0, "0", "Nº de Acidentes CPT"],
-        ["Fortaleza", "Enel CE", "SMS", "Saúde Ocupacional", "Acidentes do Trabalho CPT", "01/07/2026", 0, "0", "Nº de Acidentes CPT"],
-
-        // Enel CE - SPT (Janeiro a Julho)
-        ["Fortaleza", "Enel CE", "SMS", "Saúde Ocupacional", "Acidentes do Trabalho SPT", "01/01/2026", 0, "0", "Nº de Acidentes SPT"],
-        ["Fortaleza", "Enel CE", "SMS", "Saúde Ocupacional", "Acidentes do Trabalho SPT", "01/02/2026", 0, "0", "Nº de Acidentes SPT"],
-        ["Fortaleza", "Enel CE", "SMS", "Saúde Ocupacional", "Acidentes do Trabalho SPT", "01/03/2026", 0, "0", "Nº de Acidentes SPT"],
-        ["Fortaleza", "Enel CE", "SMS", "Saúde Ocupacional", "Acidentes do Trabalho SPT", "01/04/2026", 0, "0", "Nº de Acidentes SPT"],
-        ["Fortaleza", "Enel CE", "SMS", "Saúde Ocupacional", "Acidentes do Trabalho SPT", "01/05/2026", 0, "0", "Nº de Acidentes SPT"],
-        ["Fortaleza", "Enel CE", "SMS", "Saúde Ocupacional", "Acidentes do Trabalho SPT", "01/06/2026", 0, "0", "Nº de Acidentes SPT"],
-        ["Fortaleza", "Enel CE", "SMS", "Saúde Ocupacional", "Acidentes do Trabalho SPT", "01/07/2026", 0, "0", "Nº de Acidentes SPT"],
-
-        // Enel CE - Descarga
-        ["Fortaleza", "Enel CE", "Processos", "Operação", "Nível de Serviço de Descarga", "01/05/2026", 1.0, "100,0%", "Percentual de Descargas no Prazo"],
-        ["Fortaleza", "Enel CE", "Processos", "Operação", "Nível de Serviço de Descarga", "01/06/2026", 1.0, "100,0%", "Percentual de Descargas no Prazo"],
-        ["Fortaleza", "Enel CE", "Processos", "Operação", "Nível de Serviço de Descarga", "01/07/2026", 1.0, "100,0%", "Percentual de Descargas no Prazo"],
-
-        // Enel CE - Turnover
-        ["Fortaleza", "Enel CE", "Gente", "Turnover", "Turnover", "01/05/2026", 0.987, "97,0%", "Média de Turnover mensal"],
-        ["Fortaleza", "Enel CE", "Gente", "Turnover", "Turnover", "01/06/2026", 0.979, "97,0%", "Média de Turnover mensal"],
-        ["Fortaleza", "Enel CE", "Gente", "Turnover", "Turnover", "01/07/2026", 0.99, "97,0%", "Média de Turnover mensal"],
-
-        // CBO - Assertividade (Mês a Mês)
-        ["Niterói", "CBO", "Processos", "Operação", "Assertividade no Recebimento", "01/01/2026", 1.0, "95,0%", "Percentual de assertividade no recebimento"],
-        ["Niterói", "CBO", "Processos", "Operação", "Assertividade no Recebimento", "01/02/2026", 1.0, "95,0%", "Percentual de assertividade no recebimento"],
-        ["Niterói", "CBO", "Processos", "Operação", "Assertividade no Recebimento", "01/03/2026", 0.994, "95,0%", "Percentual de assertividade no recebimento"],
-        ["Niterói", "CBO", "Processos", "Operação", "Assertividade no Recebimento", "01/04/2026", 0.997, "95,0%", "Percentual de assertividade no recebimento"],
-        ["Niterói", "CBO", "Processos", "Operação", "Assertividade no Recebimento", "01/05/2026", 1.0, "95,0%", "Percentual de assertividade no recebimento"],
-        ["Niterói", "CBO", "Processos", "Operação", "Assertividade no Recebimento", "01/06/2026", 1.0, "95,0%", "Percentual de assertividade no recebimento"],
-        ["Niterói", "CBO", "Processos", "Operação", "Assertividade no Recebimento", "01/07/2026", 1.0, "95,0%", "Percentual de assertividade no recebimento"]
-    ];
-    
-    processExcelData(mockExcelRows);
-}
-
 // Processa as configurações digitadas manualmente no painel e atualiza
 function processarConfiguracoesEAtualizar() {
     AppState.anoAnterior = cfgAnoAnterior.value;
@@ -3131,13 +2979,6 @@ function recalcularAlertasEAvisos(dadosFiltrados) {
     }
     if (cntSemAcumAnt > 0) {
         warnings.push(`${cntSemAcumAnt} gráfico(s) sem ACUM ano anterior. Preencha o ACUM padrão ou por contrato/indicador.`);
-    }
-    
-    // Avisos de estrutura padrão
-    if (!excelFileInput.files.length && !AppState.excelData) {
-        warnings.push("A planilha não possui coluna Meta reconhecida. Verifique se o cabeçalho Meta está separado da coluna Dados Base.");
-        warnings.push("A planilha não possui ACUM ano anterior. Preencha o ACUM padrão ou o ACUM por contrato/indicador.");
-        warnings.push("A planilha não possui ACUM ano atual. O valor será calculado com base na média dos meses disponíveis.");
     }
     
     if (warnings.length > 0) {
@@ -3419,6 +3260,7 @@ async function criarOnePageParaExportacao(slideOriginal) {
 
 // Exportação atual: fotografa o One Page renderizado fora da edição e restaura o estado anterior.
 async function exportarPDF() {
+    if (!dadosProntosPara("exportar")) return;
     const exportOverlay = document.getElementById("export-overlay");
     const statusText = document.getElementById("export-status-text");
     const titleText = document.getElementById("export-title-text");
@@ -3521,6 +3363,7 @@ async function exportarPDF() {
 // Exportar para PowerPoint padrão (slides como imagens de alta resolução)
 // ==========================================================================
 async function exportarPPTXPadrao() {
+    if (!dadosProntosPara("exportar")) return;
     const exportOverlay = document.getElementById("export-overlay");
     const statusText = document.getElementById("export-status-text");
     const titleText = document.getElementById("export-title-text");
@@ -3644,6 +3487,7 @@ async function exportarPPTXPadrao() {
 // Exportar para PowerPoint Editável
 // ==========================================================================
 async function exportarPPTXEditavel() {
+    if (!dadosProntosPara("exportar")) return;
     const exportOverlay = document.getElementById("export-overlay");
     const statusText = document.getElementById("export-status-text");
     const titleText = document.getElementById("export-title-text");
@@ -4104,41 +3948,53 @@ document.addEventListener("DOMContentLoaded", () => {
 // INTEGRAÇÃO COM SUPABASE - CARREGAMENTO
 // ==========================================
 window.carregarDoSupabaseERenderizar = async function() {
-    if (!window.supabaseClientObj || typeof fetchDashboardData !== 'function') return;
-    
-    // Mostra loading se existir
+    const contrato = filterContrato.value;
+    const consulta = ++ultimaConsultaDados;
+    erroCarregamentoDados = null;
+    carregandoDados = false;
+    if (!contrato || contrato === "todos") {
+        const botao = document.getElementById('btn-update-charts');
+        if (botao) botao.textContent = 'Atualizar gráficos';
+        atualizarDashboardECartas();
+        return;
+    }
+
     const btn = document.getElementById('btn-update-charts');
     if (btn) btn.textContent = 'Carregando...';
+    carregandoDados = true;
+    atualizarEstadoDados();
 
-    const MESES_MAP = { "Jan": "01", "Fev": "02", "Mar": "03", "Abr": "04", "Mai": "05", "Jun": "06", "Jul": "07", "Ago": "08", "Set": "09", "Out": "10", "Nov": "11", "Dez": "12" };
-    
-    const parts = AppState.periodo.split('/');
-    if (parts.length === 2 && MESES_MAP[parts[0]]) {
-        const compBackend = MESES_MAP[parts[0]] + '/' + parts[1];
-        try {
-            const dados = await fetchDashboardData(AppState.contrato, compBackend);
-            
-            if (dados && dados.excelData && dados.excelData.length > 0) {
-                AppState.excelData = preservarInformacoesComplementaresNosRegistros(dados.excelData);
-                atualizarPeriodoPelaCompetencia(dados.competencia);
-                Object.assign(AppState, dados.comentarios);
-                atualizarFiltrosLocalidade();
-                salvarDados(); // Cache local
-                console.log("Dados atualizados com sucesso via Supabase.");
-            } else {
-                AppState.excelData = [];
-                atualizarFiltrosLocalidade();
-                console.warn("Nenhum dado encontrado no Supabase para " + AppState.contrato + " em " + compBackend);
-            }
-        } catch (e) {
-            console.error("Erro na leitura Supabase:", e);
-        } finally {
-            if (btn) btn.textContent = 'Atualizar Gráficos';
-        }
+    const indiceMes = obterIndicePeriodoAtivo();
+    const ano = String(AppState.periodo || "").split('/')[1];
+    const competenciaAtual = indiceMes >= 0 && ano ? `${String(indiceMes + 1).padStart(2, "0")}/${ano}` : null;
+
+    let dados = null;
+    let erro = null;
+    try {
+        if (!window.supabaseClientObj) throw new Error("Conexão com o banco não configurada.");
+        dados = await fetchDashboardData(contrato, competenciaAtual);
+    } catch (e) {
+        erro = e;
     }
-    
-    // Atualiza interface sempre
+
+    // Uma consulta mais nova já começou: esta resposta não vale mais.
+    if (consulta !== ultimaConsultaDados) return;
+    carregandoDados = false;
+    if (btn) btn.textContent = 'Atualizar gráficos';
+
+    if (erro) {
+        console.error("Erro na leitura Supabase:", erro);
+        erroCarregamentoDados = "Verifique a conexão com a internet e tente novamente.";
+    } else if (dados?.excelData?.length > 0) {
+        AppState.excelData = preservarInformacoesComplementaresNosRegistros(dados.excelData);
+        atualizarPeriodoPelaCompetencia(dados.competencia);
+        Object.assign(AppState, dados.comentarios);
+        atualizarFiltrosLocalidade();
+        salvarDados(); // Cache local
+    } else {
+        AppState.excelData = [];
+        atualizarFiltrosLocalidade();
+    }
+
     atualizarDashboardECartas();
-    
-    if (btn) btn.textContent = 'Atualizar Gráficos';
 };

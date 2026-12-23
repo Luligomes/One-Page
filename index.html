@@ -15,7 +15,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     
     <!-- CSS Customizado -->
-    <link rel="stylesheet" href="styles.css?v=20261123-multi-localidade-1">
+    <link rel="stylesheet" href="styles.css?v=20261223-sem-demonstracao-1">
     <link rel="stylesheet" href="management.css?v=20261125-todas-localidades-2">
     <link rel="stylesheet" href="extraction.css?v=20261125-csv-1">
     
@@ -166,7 +166,6 @@
             <!-- Linha 5: Botões de Ação -->
             <div class="dashboard-row buttons-row">
                 <button id="btn-update-charts" class="btn btn-blue-action">Atualizar gráficos</button>
-                <button id="btn-load-template" class="btn btn-gray-action">Carregar exemplo da planilha anexa</button>
                 <button id="btn-export-pdf" class="btn btn-gray-action">Baixar PDF</button>
                 <button id="btn-export-pptx-standard" class="btn btn-green-action">Baixar PowerPoint</button>
                 <button id="btn-export-pptx-editable" class="btn btn-green-action">Baixar PowerPoint editável</button>
@@ -216,7 +215,7 @@
             </div>
         </section>
         
-        <div class="workspace-body">
+        <div class="workspace-body sem-dados">
             <!-- Sidebar de Navegação dos Slides -->
             <aside class="slides-sidebar">
                 <div class="sidebar-title">Slides do Boletim</div>
@@ -227,6 +226,11 @@
             
             <!-- Viewport de Exibição dos Slides -->
             <main class="slide-viewport">
+                <div class="estado-dados" role="status" aria-live="polite">
+                    <h2 id="estado-dados-titulo">Carregando contratos...</h2>
+                    <p id="estado-dados-mensagem"></p>
+                    <button type="button" id="btn-estado-tentar" class="btn btn-blue-action" hidden>Tentar novamente</button>
+                </div>
                 <!-- Wrapper do slide de tamanho fixo 1280x720 (16:9) -->
                 <div class="slide-scale-container" id="slide-scale-container">
                     <div class="slide-wrapper" id="slide-capture-area">
@@ -823,9 +827,9 @@
     <script src="env.js?v=20261005-active-project-1"></script>
     <script src="securityUtils.js?v=20261112-security-1"></script>
     <script src="supabaseClient.js?v=20261117-no-login-1"></script>
-    <script src="supabaseIntegration.js?v=20261124-gestao-1"></script>
+    <script src="supabaseIntegration.js?v=20261223-sem-demonstracao-1"></script>
     <script src="acumulado2025.js?v=20261123-multi-localidade-1"></script>
-    <script src="app.js?v=20261124-gestao-1"></script>
+    <script src="app.js?v=20261223-sem-demonstracao-1"></script>
     <script src="management.js?v=20261125-todas-localidades-2"></script>
     <script src="extraction.js?v=20261125-csv-1"></script>
 

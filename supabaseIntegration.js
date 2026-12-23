@@ -533,7 +533,11 @@ async function executarImportacaoSupabase(records) {
 // ==========================================
 
 async function carregarListaClientesSupabase() {
-    if (!window.supabaseClientObj) return;
+    if (!window.supabaseClientObj) {
+        window.erroListaContratos = "A conexão com o banco não está configurada nesta publicação.";
+        window.atualizarEstadoDados?.();
+        return;
+    }
     try {
         if (window.MROGestaoConfig?.carregar) await window.MROGestaoConfig.carregar();
         const { data, error } = await window.supabaseClientObj.from('clientes').select('nome_cliente');
@@ -570,9 +574,12 @@ async function carregarListaClientesSupabase() {
             }
             salvarDados();
         }
+        window.erroListaContratos = null;
     } catch(e) {
         console.error("Erro ao puxar clientes do supabase:", e);
+        window.erroListaContratos = "Verifique a conexão com a internet e tente novamente.";
     }
+    window.atualizarEstadoDados?.();
 }
 
 window.carregarListaClientesSupabase = carregarListaClientesSupabase;
@@ -608,7 +615,8 @@ async function fetchDashboardData(clienteNome, competencia) {
     try {
         if (window.MROGestaoConfig?.carregar) await window.MROGestaoConfig.carregar();
         if (window.MROGestaoConfig?.contratoArquivado(clienteNome)) return null;
-        const { data: cliente } = await window.supabaseClientObj.from('clientes').select('id').eq('nome_cliente', clienteNome).single();
+        const { data: cliente, error: clienteError } = await window.supabaseClientObj.from('clientes').select('id').eq('nome_cliente', clienteNome).maybeSingle();
+        if (clienteError) throw clienteError;
         if (!cliente) return null;
 
         // A competência exibida precisa refletir o último dado efetivamente
@@ -653,8 +661,10 @@ async function fetchDashboardData(clienteNome, competencia) {
             competencia: competenciaSelecionada
         };
     } catch (e) {
+        // Falha de leitura não é o mesmo que contrato sem dados: quem chamou
+        // precisa distinguir as duas situações para avisar o usuário.
         console.error("Erro ao buscar dados do Supabase:", e);
-        return null;
+        throw e;
     }
 }
 
