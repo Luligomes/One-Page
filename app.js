@@ -1761,7 +1761,10 @@ function obterDadosFiltrados() {
                     acumAtual: 0,
                     dados: new Array(12).fill(null),
                     metaDados: new Array(12).fill(0),
-                    arrow: row.arrow || (nameLower.includes("acidente") || nameLower.includes("turnover") ? "down" : "up"),
+                    // Em acidentes, menos é sempre melhor: o sentido salvo não vale.
+                    arrow: ehIndicadorAcidente(indName)
+                        ? "down"
+                        : row.arrow || (nameLower.includes("turnover") ? "down" : "up"),
                     isPercentage: isPct,
                     metodoAcumulado,
                     formula: row.formula || "Fórmula padrão",
@@ -1890,29 +1893,19 @@ function obterDadosFiltrados() {
     return [];
 }
 
+// A seta mostra o sentido do indicador (para cima: quanto maior, melhor; para
+// baixo: quanto menor, melhor). Não indica resultado, por isso é sempre verde.
 function obterSetaSVG(direcao) {
     const isDown = direcao === "down";
-    const cssClass = isDown ? "arrow-red" : "arrow-green";
     const path = isDown
         ? "M26 4H54V80H72L40 116L8 80H26Z"
         : "M40 4L72 40H54V116H26V40H8Z";
 
-    return `<svg class="arrow-icon-svg ${cssClass}" viewBox="0 0 80 120" role="img" aria-label="${isDown ? "Tendência de queda" : "Tendência de alta"}"><path d="${path}"></path></svg>`;
+    return `<svg class="arrow-icon-svg arrow-green" viewBox="0 0 80 120" role="img" aria-label="${isDown ? "Quanto menor, melhor" : "Quanto maior, melhor"}"><path d="${path}"></path></svg>`;
 }
 
-function ehIndicadorAcidenteTrabalho(ind) {
-    const nome = String(ind?.indicador || ind?.title || "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase();
-    return nome.includes("acidentes do trabalho cpt") || nome.includes("acidentes do trabalho spt");
-}
-
-function obterDirecaoSetaGrafico(ind) {
-    if (!ehIndicadorAcidenteTrabalho(ind)) return ind.arrow || "up";
-
-    const acumulado = parseFloat(String(ind.acumAtual ?? 0).replace("%", "").replace(",", ".").trim());
-    return !Number.isNaN(acumulado) && acumulado > 0 ? "down" : "up";
+function ehIndicadorAcidente(nome) {
+    return /\bacidentes?\b/.test(normalizarIdentificadorSla(nome));
 }
 
 // Recria o HTML dos 6 slides de gráficos (IDs de slide-3 a slide-8 fixos)
@@ -1937,9 +1930,9 @@ function recriarSlidesGraficosDinamicamente(indicadoresFiltrados) {
                 </div>
                 
                 <div class="direction-arrow-wrapper">
-                    <button class="btn-toggle-arrow edit-only-inline" data-id="${id}" title="Alternar direção da seta (Meta)">
+                    ${ehIndicadorAcidente(ind.indicador) ? "" : `<button class="btn-toggle-arrow edit-only-inline" data-id="${id}" title="Alternar entre quanto maior, melhor e quanto menor, melhor">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="swap-icon"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path></svg>
-                    </button>
+                    </button>`}
                     <div class="direction-arrow" id="chart-arrow-${id}"></div>
                 </div>
             </div>
@@ -1977,14 +1970,11 @@ function recriarSlidesGraficosDinamicamente(indicadoresFiltrados) {
         
         // Renderiza a seta
         const arrowDiv = slide.querySelector(`#chart-arrow-${id}`);
-        ind.arrow = obterDirecaoSetaGrafico(ind);
         arrowDiv.innerHTML = obterSetaSVG(ind.arrow);
         
         // Seta click event listener
-        slide.querySelector(".btn-toggle-arrow").addEventListener("click", () => {
-            ind.arrow = ehIndicadorAcidenteTrabalho(ind)
-                ? obterDirecaoSetaGrafico(ind)
-                : (ind.arrow === "up" ? "down" : "up");
+        slide.querySelector(".btn-toggle-arrow")?.addEventListener("click", () => {
+            ind.arrow = ind.arrow === "down" ? "up" : "down";
             arrowDiv.innerHTML = obterSetaSVG(ind.arrow);
             sincronizarMetadadosIndicador(ind);
         });
@@ -2370,8 +2360,10 @@ function renderTabelaSLAs() {
         const statusButton = document.createElement("button");
         statusButton.type = "button";
         statusButton.className = "status-dot-button";
-        statusButton.title = "Alterar status";
-        statusButton.setAttribute("aria-label", "Alterar status");
+        const rotuloStatus = item.statusAutomatico ? "Status calculado pela meta" : "Alterar status";
+        statusButton.title = rotuloStatus;
+        statusButton.setAttribute("aria-label", rotuloStatus);
+        statusButton.disabled = Boolean(item.statusAutomatico);
         statusButton.addEventListener("click", () => window.toggleSlaStatus(index));
         const dot = document.createElement("span");
         dot.className = `dot dot-${status}`;
@@ -2426,6 +2418,7 @@ window.updateSlaField = function(index, field, value, plainText = value) {
 
 window.toggleSlaStatus = function(index) {
     if (!modoEdicao || !AppState.slas || !AppState.slas[index]) return;
+    if (AppState.slas[index].statusAutomatico) return;
     const current = AppState.slas[index].status;
     AppState.slas[index].status = current === "green" ? "yellow" : current === "yellow" ? "red" : "green";
     salvarDados();
@@ -2540,7 +2533,8 @@ function atualizarSlasComDadosExcel(dadosFiltrados) {
         let status = "green";
         const metaValStr = String(ind.meta).replace("%", "").replace(",", ".").trim();
         const acumValStr = String(ind.acumAtual).replace("%", "").replace(",", ".").trim();
-        const metaNum = parseFloat(metaValStr);
+        // A meta de acidentes é sempre zero, mesmo que o cadastro traga outro valor.
+        const metaNum = ehIndicadorAcidente(ind.indicador) ? 0 : parseFloat(metaValStr);
         const acumNum = parseFloat(acumValStr);
         
         if (!isNaN(metaNum)) {
@@ -2566,9 +2560,10 @@ function atualizarSlasComDadosExcel(dadosFiltrados) {
             }
         }
         
-        // Item 4: Override manual de cor
+        // Item 4: Override manual de cor. Acidentes seguem sempre a meta.
+        const statusAutomatico = ehIndicadorAcidente(ind.indicador);
         let hasOverride = false;
-        if (ind.status) { // Usa a prop gravada quando o usuário clica manualmente
+        if (ind.status && !statusAutomatico) { // Usa a prop gravada quando o usuário clica manualmente
             status = ind.status;
             hasOverride = true;
         }
@@ -2585,6 +2580,7 @@ function atualizarSlasComDadosExcel(dadosFiltrados) {
             status: status,
             icon: iconType,
             hasOverride: hasOverride,
+            statusAutomatico: statusAutomatico,
             scopeContrato: ind.scopeContrato || ind.contrato || AppState.contrato,
             scopeLocalidade: ind.scopeLocalidade || ind.localidade || "todos",
             scopeLocalidades: ind.scopeLocalidades || normalizarEscopoLocalidades(ind.scopeLocalidade || ind.localidade)
@@ -2690,13 +2686,13 @@ function atualizarSlasPreservandoSelecao(dadosFiltrados, slasSalvos) {
 
     let indiceAtualizado = 0;
     AppState.slas = correspondencias.map(({ slaSalvo, indicador }) => {
-        if (!indicador) return slaSalvo;
+        if (!indicador) return { ...slaSalvo, statusAutomatico: false };
         const atualizado = slasAtualizados[indiceAtualizado++] || {};
         return {
             ...slaSalvo,
             ...atualizado,
             sla: slaSalvo.sla,
-            status: slaSalvo.status ?? atualizado.status,
+            status: atualizado.statusAutomatico ? atualizado.status : slaSalvo.status ?? atualizado.status,
             icon: slaSalvo.icon ?? atualizado.icon,
             scopeContrato: slaSalvo.scopeContrato || indicador.scopeContrato || indicador.contrato || AppState.contrato,
             scopeLocalidade: slaSalvo.scopeLocalidade || indicador.scopeLocalidade || indicador.localidade || "todos"

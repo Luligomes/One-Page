@@ -1104,7 +1104,6 @@ body {
 }
 
 .arrow-green { color: var(--brand-green); fill: var(--brand-green); }
-.arrow-red { color: #ef4444; fill: #ef4444; }
 
 .btn-toggle-arrow {
     position: absolute;
