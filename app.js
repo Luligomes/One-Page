@@ -163,6 +163,53 @@ function obterSlidesDisponiveis() {
         .sort((a, b) => a.index - b.index);
 }
 
+// Os três slides finais só entram no boletim quando marcados em Ajustes. A
+// escolha pertence ao contrato e é guardada junto com a versão salva.
+function sincronizarOpcoesDeSlides() {
+    const visiveis = AppState.dadosContratos?.[AppState.contrato]?.slidesOpcionais || {};
+    const bloqueado = obterEstadoDados().tipo !== "ok";
+    document.querySelectorAll("[data-slide-opcional]").forEach(opcao => {
+        opcao.checked = Boolean(visiveis[opcao.dataset.slideOpcional]);
+        opcao.disabled = bloqueado;
+    });
+}
+
+function alternarSlideOpcional(chave, visivel) {
+    const dados = AppState.dadosContratos?.[AppState.contrato];
+    if (!dados) return;
+    dados.slidesOpcionais = { ...dados.slidesOpcionais, [chave]: visivel };
+    salvarDados();
+    numerarSlidesOpcionais();
+}
+
+// Só slides visíveis recebem número. Sem data-index, o slide fica fora do menu
+// e das exportações, e a numeração continua sem lacunas.
+function numerarSlidesOpcionais() {
+    const visiveis = AppState.dadosContratos?.[AppState.contrato]?.slidesOpcionais || {};
+    let proximo = 3 + dynamicChartSlides.children.length;
+
+    Object.keys(NOMES_SLIDES_ESTATICOS).forEach(chave => {
+        const slide = document.querySelector(`.slide-container[data-static="${chave}"]`);
+        if (!slide) return;
+        if (visiveis[chave]) {
+            slide.id = `slide-${proximo}`;
+            slide.dataset.index = proximo++;
+        } else {
+            slide.id = `slide-oculto-${chave}`;
+            delete slide.dataset.index;
+            slide.classList.remove("active");
+        }
+    });
+
+    const ativos = obterSlidesDisponiveis().filter(slide => slide.element.classList.contains("active"));
+    const ativo = ativos.find(slide => slide.element.dataset.static) || ativos[0];
+    // Durante a carga os gráficos ainda não existem: mantém a posição escolhida.
+    if (ativo) selecionarSlide(ativo.index);
+    else if (obterEstadoDados().tipo === "ok") selecionarSlide(1);
+    else renderizarMenuSlides();
+    sincronizarOpcoesDeSlides();
+}
+
 let logoMroDataUrlPromise = null;
 
 function carregarLogoMroIncorporada() {
@@ -572,6 +619,9 @@ function configurarMenusDoPainel() {
 
 function configurarEventosGerais() {
     configurarMenusDoPainel();
+    document.querySelectorAll("[data-slide-opcional]").forEach(opcao => {
+        opcao.addEventListener("change", () => alternarSlideOpcional(opcao.dataset.slideOpcional, opcao.checked));
+    });
 
     const capaPeriodo = document.getElementById("slide1-periodo-text");
     if (capaPeriodo) {
@@ -921,6 +971,7 @@ function obterEstadoDados() {
 }
 
 function atualizarEstadoDados() {
+    sincronizarOpcoesDeSlides();
     const estado = obterEstadoDados();
     const semDados = estado.tipo !== "ok";
     document.querySelector(".workspace-body")?.classList.toggle("sem-dados", semDados);
@@ -1243,6 +1294,7 @@ function restaurarInformacoesComplementaresDaVersao(dadosVersao) {
         atual.dadosContratos = atual.dadosContratos || {};
         atual.dadosContratos[contrato] = {
             ...(atual.dadosContratos[contrato] || {}),
+            slidesOpcionais: {},
             ...dadosContratoVersao
         };
     }
@@ -2173,30 +2225,7 @@ function recriarSlidesGraficosDinamicamente(indicadoresFiltrados) {
         chartInstances[id] = chart;
     });
     
-    // Atualiza os IDs e data-indexes dos slides estáticos subsequentes no DOM
-    const N = indicadoresFiltrados.length;
-    const slideAcoes = document.querySelector(".slide-container[data-static='acoes']");
-    const slideCrono1 = document.querySelector(".slide-container[data-static='crono1']");
-    const slideCrono2 = document.querySelector(".slide-container[data-static='crono2']");
-    
-    if (slideAcoes) {
-        slideAcoes.setAttribute("data-static", "acoes");
-        slideAcoes.id = `slide-${3 + N}`;
-        slideAcoes.dataset.index = 3 + N;
-    }
-    if (slideCrono1) {
-        slideCrono1.setAttribute("data-static", "crono1");
-        slideCrono1.id = `slide-${4 + N}`;
-        slideCrono1.dataset.index = 4 + N;
-    }
-    if (slideCrono2) {
-        slideCrono2.setAttribute("data-static", "crono2");
-        slideCrono2.id = `slide-${5 + N}`;
-        slideCrono2.dataset.index = 5 + N;
-    }
-    
-    // Atualiza sidebar para manter o foco e títulos corretos
-    renderizarMenuSlides();
+    numerarSlidesOpcionais();
     atualizarModoUI();
 }
 
@@ -3168,8 +3197,7 @@ function exportarPDFLegado() {
         format: [1280, 720]
     });
     
-    const dadosFiltrados = obterDadosFiltrados();
-    const TOTAL_SLIDES = 5 + dadosFiltrados.length;
+    const TOTAL_SLIDES = obterSlidesDisponiveis().length;
     let promiseSequence = Promise.resolve();
     
     for (let sIdx = 1; sIdx <= TOTAL_SLIDES; sIdx++) {
@@ -3653,8 +3681,7 @@ async function exportarPPTXEditavel() {
     }
     window.scrollTo(0, 0);
     
-    const dadosFiltrados = obterDadosFiltrados();
-    const TOTAL_SLIDES = 5 + dadosFiltrados.length;
+    const TOTAL_SLIDES = obterSlidesDisponiveis().length;
 
     let onePageHeight = 720;
     const onePageOriginal = document.querySelector(".slide-container[data-index='2']");

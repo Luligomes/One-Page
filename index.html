@@ -15,7 +15,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     
     <!-- CSS Customizado -->
-    <link rel="stylesheet" href="styles.css?v=20261223-meta-fixa-1">
+    <link rel="stylesheet" href="styles.css?v=20261223-slides-1">
     <link rel="stylesheet" href="management.css?v=20261125-todas-localidades-2">
     <link rel="stylesheet" href="extraction.css?v=20261125-csv-1">
     
@@ -103,6 +103,13 @@
                     <div class="menu" data-menu>
                         <button type="button" class="btn btn-quiet menu-toggle" aria-expanded="false" aria-controls="menu-ajustes">Ajustes</button>
                         <div class="menu-panel menu-panel-wide" id="menu-ajustes" hidden>
+                            <fieldset class="fieldset-lista">
+                                <legend>Slides do boletim</legend>
+                                <label class="localidade-option"><input type="checkbox" data-slide-opcional="acoes" disabled> Plano de Acompanhamento</label>
+                                <label class="localidade-option"><input type="checkbox" data-slide-opcional="crono1" disabled> Realização das Reuniões</label>
+                                <label class="localidade-option"><input type="checkbox" data-slide-opcional="crono2" disabled> Periodicidade e Participantes</label>
+                                <p class="menu-hint">Vale para o contrato selecionado. Clique em "Salvar dados" para manter a escolha.</p>
+                            </fieldset>
                             <fieldset>
                                 <legend>Período</legend>
                                 <div class="menu-field">
@@ -179,7 +186,7 @@
                                     </select>
                                 </div>
                             </fieldset>
-                            <p class="menu-hint">Os ajustes são aplicados ao clicar em "Atualizar gráficos".</p>
+                            <p class="menu-hint">Período, metas e exibição são aplicados ao clicar em "Atualizar gráficos".</p>
                         </div>
                     </div>
 
@@ -823,7 +830,7 @@
     <script src="supabaseClient.js?v=20261117-no-login-1"></script>
     <script src="supabaseIntegration.js?v=20261223-textos-contrato-1"></script>
     <script src="acumulado2025.js?v=20261123-multi-localidade-1"></script>
-    <script src="app.js?v=20261223-meta-fixa-1"></script>
+    <script src="app.js?v=20261223-slides-1"></script>
     <script src="management.js?v=20261223-textos-contrato-1"></script>
     <script src="extraction.js?v=20261125-csv-1"></script>
 
